@@ -83,3 +83,7 @@ Published 4 December 2026 from the Sui CLI 1.85.1, digest `DNHu3wZ9EgzgrvavwMG8L
 | Storage cost | 0.0339 SUI |
 
 `Published.toml` records the same ids for the CLI.
+
+### Gas on a win and on a loss, measured
+
+The first 65 rounds on the class arena (5 agents, 4 December 2026) cost exactly the same on both paths: 1,000,000 MIST computation (the minimum), 1,702,400 MIST storage, 1,000,170 MIST net after the rebate. A gas budget cannot tell a winning roll from a losing one. A round that cannot be played (a target of 6, a stake below the minimum) aborts before the roll with the error's text, for example `MoveAbort ... 'ETargetOutOfRange': Pick a target from 1 to 5`.
