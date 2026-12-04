@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "frontend-apps": {
+      "commit": "bf9324ac039847cfe8e178e283d1fe6a74c479a0",
+      "computedHash": "1f44e9d58c48ec2112afd09bcb5e711054bc179c6a87d9820cdc7c9a44fe8b03",
+      "skillPath": "frontend-apps/SKILL.md",
+      "source": "MystenLabs/skills",
+      "sourceType": "github"
+    },
+    "move-unit-testing": {
+      "commit": "bf9324ac039847cfe8e178e283d1fe6a74c479a0",
+      "computedHash": "ff891f61ec55770a893ca216cbd5f979c6472648a6fe265ade85e44f7e8793ee",
+      "skillPath": "move-unit-testing/SKILL.md",
+      "source": "MystenLabs/skills",
+      "sourceType": "github"
+    },
+    "onchain-randomness": {
+      "commit": "bf9324ac039847cfe8e178e283d1fe6a74c479a0",
+      "computedHash": "b66f9ec398bc6209fe9b3271774cceb14ae23724a765e8a6de8331e7c8c65002",
+      "skillPath": "onchain-randomness/SKILL.md",
+      "source": "MystenLabs/skills",
+      "sourceType": "github"
+    },
+    "ptbs": {
+      "commit": "bf9324ac039847cfe8e178e283d1fe6a74c479a0",
+      "computedHash": "84b70cbf7e649e49a1d3eb35d73fef109f35bbad099fbd4cf67c79086ca926f9",
+      "skillPath": "ptbs/SKILL.md",
+      "source": "MystenLabs/skills",
+      "sourceType": "github"
+    },
+    "sui-move": {
+      "commit": "bf9324ac039847cfe8e178e283d1fe6a74c479a0",
+      "computedHash": "515893687266179fc7304d4fe22b8e470bfa579a4d90a12e8225208efc59bdc0",
+      "skillPath": "sui-move/SKILL.md",
+      "source": "MystenLabs/skills",
+      "sourceType": "github"
+    },
+    "sui-move-project": {
+      "commit": "bf9324ac039847cfe8e178e283d1fe6a74c479a0",
+      "computedHash": "7e7dead1f50b25ee891d379ea33b3ff0a542c6c5b323a04675264fbc190b8a02",
+      "skillPath": "sui-move-project/SKILL.md",
+      "source": "MystenLabs/skills",
+      "sourceType": "github"
+    },
+    "sui-overview": {
+      "commit": "bf9324ac039847cfe8e178e283d1fe6a74c479a0",
+      "computedHash": "99fd37bdeb630134d9402c92853b2329e17b4634edb7693492fe7a3d49971f22",
+      "skillPath": "sui-overview/SKILL.md",
+      "source": "MystenLabs/skills",
+      "sourceType": "github"
+    },
+    "sui-ts-sdk-backend": {
+      "commit": "bf9324ac039847cfe8e178e283d1fe6a74c479a0",
+      "computedHash": "0e2b82c8e3e1d6b55ff6943ec4f3d865ecb18b0e051531500a7be76df3c60307",
+      "skillPath": "sui-ts-sdk-backend/SKILL.md",
+      "source": "MystenLabs/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

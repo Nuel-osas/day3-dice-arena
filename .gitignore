@@ -11,3 +11,7 @@ scripts/.out
 scripts/.shots
 scripts/.e2e.json
 move/**/build
+
+# Agent skills are restored from skills-lock.json with `npx skills install`
+.agents/skills
+.claude/skills

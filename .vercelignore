@@ -9,3 +9,8 @@ move
 teaching
 scripts
 setup
+.agents
+.claude
+.cursor
+.mcp.json
+skills-lock.json
