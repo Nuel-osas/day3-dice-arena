@@ -1,0 +1,10 @@
+[package]
+name = "dice_arena"
+edition = "2024"
+
+[addresses]
+dice_arena = "0x0"
+
+# A public function that takes Random is a build error here, not a warning.
+[lints]
+public_random = "deny"
