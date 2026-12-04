@@ -8,7 +8,8 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
     "agents": "tsx agents/cli.ts",
-    "verify": "tsx scripts/verify.ts"
+    "verify": "tsx scripts/verify.ts",
+    "e2e": "tsx scripts/e2e.ts"
   },
   "engines": {
     "node": ">=22"

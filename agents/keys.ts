@@ -8,7 +8,7 @@ import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 export const KEYS_FILE = join(dirname(fileURLToPath(import.meta.url)), '.keys.json');
 
 type Stored = { name: string; strategy: string; secretKey: string };
-type File = { house?: { secretKey: string }; agents: Stored[] };
+type File = { house?: { secretKey: string }; agents: Stored[]; players?: Record<string, string> };
 
 export type Agent = { name: string; strategy: string; keypair: Ed25519Keypair; address: string };
 
@@ -41,4 +41,17 @@ export function createAgents(count: number, strategies: string[]): { house: Ed25
 	f.agents.push(...added.map((a) => ({ name: a.name, strategy: a.strategy, secretKey: a.keypair.getSecretKey() })));
 	write(f);
 	return { house: Ed25519Keypair.fromSecretKey(f.house.secretKey), added };
+}
+
+/** A named extra player, such as the browser test wallet. Created on first use. */
+export function loadPlayer(name: string): { keypair: Ed25519Keypair; created: boolean } {
+	const f = read();
+	f.players ??= {};
+	let created = false;
+	if (!f.players[name]) {
+		f.players[name] = Ed25519Keypair.generate().getSecretKey();
+		write(f);
+		created = true;
+	}
+	return { keypair: Ed25519Keypair.fromSecretKey(f.players[name]), created };
 }
