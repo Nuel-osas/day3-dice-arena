@@ -1,0 +1,31 @@
+{
+  "name": "day3-dice-arena",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@mysten/sui": "3.1.0",
+    "@mysten/wallet-standard": "0.22.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "@types/react": "18",
+    "@types/react-dom": "18",
+    "@vitejs/plugin-react": "^4.7.0",
+    "pptxgenjs": "4.0.1",
+    "puppeteer-core": "^25.13.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "6"
+  }
+}
