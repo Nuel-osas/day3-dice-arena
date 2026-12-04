@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "agents": "tsx agents/cli.ts",
     "verify": "tsx scripts/verify.ts",
-    "e2e": "tsx scripts/e2e.ts"
+    "e2e": "tsx scripts/e2e.ts",
+    "slides": "node teaching/generate-slides.cjs",
+    "slides:pdf": "tsx teaching/render.ts"
   },
   "engines": {
     "node": ">=22"
