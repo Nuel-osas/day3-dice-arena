@@ -5,28 +5,16 @@
 //   pnpm agents open 5           the house opens an arena with a 5 SUI bankroll
 //   pnpm agents play 10          every agent plays up to 10 rounds with its strategy, all at once
 //   pnpm agents status           the arena, each agent's balance, and the leaderboard from events
+//   pnpm agents player browser 0.3   a named extra key (the e2e test wallet), funded with 0.3 SUI
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { bcs } from '@mysten/sui/bcs';
 import type { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { coinWithBalance, Transaction } from '@mysten/sui/transactions';
-import { client, fetchRounds, leaderboard, readArena, suiBalance } from '../src/lib/chain';
+import { client, fetchRounds, leaderboard, readArena, RoundEventBcs, suiBalance } from '../src/lib/chain';
 import { ARENA_ID, EXPLORER, PACKAGE_ID, ROUND_EVENT } from '../src/lib/config';
 import { playTransaction, sui, toMist } from '../src/lib/game';
-import { createAgents, loadAgents, loadHouse, type Agent } from './keys';
+import { createAgents, loadAgents, loadHouse, loadPlayer, type Agent } from './keys';
 import { SAMPLE_ORDER, STRATEGIES, type Past } from './strategies';
-
-const RoundBcs = bcs.struct('RoundPlayedEvent', {
-	arena_id: bcs.Address,
-	round: bcs.u64(),
-	player: bcs.Address,
-	stake: bcs.u64(),
-	target: bcs.u8(),
-	roll: bcs.u8(),
-	won: bcs.bool(),
-	payout: bcs.u64(),
-	bankroll: bcs.u64(),
-});
 
 type Status = { success: boolean; error: { message: string } | null };
 
@@ -64,6 +52,13 @@ async function cmdFund(amountSui: number, who: 'agents' | 'house') {
 	for (const t of targets) console.log(`${t.name.padEnd(14)}${short(t.address)}  ${cliSend(t.address, toMist(amountSui))}`);
 }
 
+async function cmdPlayer(name: string, amountSui: number) {
+	const { keypair, created } = loadPlayer(name);
+	const address = keypair.toSuiAddress();
+	console.log(`${name.padEnd(14)}${address}${created ? '  (new)' : ''}`);
+	if (amountSui > 0) console.log(`funded ${amountSui} SUI  ${cliSend(address, toMist(amountSui))}`);
+}
+
 async function cmdOpen(bankrollSui: number, minSui = 0.01, maxSui = 0.1, edgeBps = 300) {
 	const house = loadHouse();
 	if (!house) throw new Error('No house key: run `pnpm agents new` first');
@@ -88,7 +83,7 @@ async function playOne(agent: Agent, history: Past[]) {
 	const t = await run(playTransaction(bet.stake, bet.target), agent.keypair);
 	const ev = t.events?.find((e) => e.eventType === ROUND_EVENT);
 	if (!ev) throw new Error(`no round event in ${t.digest}`);
-	const r = RoundBcs.parse(ev.bcs);
+	const r = RoundEventBcs.parse(ev.bcs);
 	const g = t.effects!.gasUsed;
 	const gas = BigInt(g.computationCost) + BigInt(g.storageCost) - BigInt(g.storageRebate);
 	return { digest: t.digest, stake: BigInt(r.stake), target: r.target, roll: r.roll, won: r.won, payout: BigInt(r.payout), round: BigInt(r.round), gas, computation: BigInt(g.computationCost), storage: BigInt(g.storageCost) };
@@ -145,6 +140,7 @@ const commands: Record<string, () => Promise<void>> = {
 	'house-fund': () => cmdFund(num(0, 6)!, 'house'),
 	open: () => cmdOpen(num(0, 5)!, num(1), num(2), num(3)),
 	play: () => cmdPlay(num(0, 10)!),
+	player: () => cmdPlayer(args[0] ?? 'browser', num(1, 0)!),
 	status: cmdStatus,
 };
 const f = commands[cmd ?? ''];

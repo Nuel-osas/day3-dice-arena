@@ -1,8 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { App } from './App';
+import { WalletProvider } from './lib/wallet';
+import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
 	<StrictMode>
-		<main>Dice Arena</main>
+		<WalletProvider>
+			<App />
+		</WalletProvider>
 	</StrictMode>,
 );

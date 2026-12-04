@@ -52,6 +52,18 @@ export async function suiBalance(owner: string): Promise<bigint> {
 	return BigInt(balance.balance);
 }
 
+export const RoundEventBcs = bcs.struct('RoundPlayedEvent', {
+	arena_id: bcs.Address,
+	round: bcs.u64(),
+	player: bcs.Address,
+	stake: bcs.u64(),
+	target: bcs.u8(),
+	roll: bcs.u8(),
+	won: bcs.bool(),
+	payout: bcs.u64(),
+	bankroll: bcs.u64(),
+});
+
 export type Round = {
 	digest: string;
 	timestampMs: number;
