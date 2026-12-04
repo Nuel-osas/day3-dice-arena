@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "agents": "tsx agents/cli.ts",
+    "verify": "tsx scripts/verify.ts"
   },
   "engines": {
     "node": ">=22"

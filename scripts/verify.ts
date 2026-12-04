@@ -1,0 +1,126 @@
+// pnpm verify: checks Dice Arena against Sui testnet without moving money. Every write is a
+// simulation. Ends in PASS only if every check passes.
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { coinWithBalance, Transaction } from '@mysten/sui/transactions';
+import { deriveObjectID } from '@mysten/sui/utils';
+import { client, fetchRounds, leaderboard, readArena } from '../src/lib/chain';
+import { ARENA_ID, GRAPHQL_URL, PACKAGE_ID } from '../src/lib/config';
+import { payoutFor, playTransaction, toMist } from '../src/lib/game';
+
+const results: { check: string; ok: boolean; detail: string }[] = [];
+const check = (name: string, ok: boolean, detail: string) => {
+	results.push({ check: name, ok, detail });
+	console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`);
+};
+
+type Status = { success: boolean; error: { message: string } | null };
+async function simulate(tx: Transaction, sender: string): Promise<Status> {
+	tx.setSender(sender);
+	try {
+		const bytes = await tx.build({ client });
+		const sim = await client.core.simulateTransaction({ transaction: bytes, include: { effects: true } });
+		return ((sim.Transaction ?? sim.FailedTransaction)?.effects?.status as Status) ?? { success: false, error: { message: 'no status' } };
+	} catch (e) {
+		return { success: false, error: { message: e instanceof Error ? e.message : String(e) } };
+	}
+}
+
+async function gql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+	const r = await fetch(GRAPHQL_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }) });
+	return ((await r.json()) as { data: T }).data;
+}
+
+async function main() {
+	// 1. The package and the arena.
+	const pkg = await client.core.getObject({ objectId: PACKAGE_ID });
+	check('package is on testnet', pkg.object.type === 'package', `${PACKAGE_ID.slice(0, 10)}... type ${pkg.object.type}`);
+
+	const obj = await client.core.getObject({ objectId: ARENA_ID });
+	const shared = (obj.object.owner as { $kind?: string }).$kind === 'Shared';
+	check('arena is a shared Dice Arena of this package', obj.object.type === `${PACKAGE_ID}::arena::Arena` && shared, `${obj.object.type.split('::').slice(1).join('::')}, owner ${(obj.object.owner as { $kind?: string }).$kind}`);
+
+	const arena = await readArena();
+
+	// 2. The admin cap is the object derived from the arena id, as derived_object::claim made it.
+	const capId = deriveObjectID(ARENA_ID, `${PACKAGE_ID}::arena::ArenaAdminCapKey`, new Uint8Array([0]));
+	const cap = await client.core.getObject({ objectId: capId }).catch(() => null);
+	check('admin cap sits at the address derived from the arena id', cap?.object.type === `${PACKAGE_ID}::arena::ArenaAdminCap`, `${capId.slice(0, 10)}...${capId.slice(-4)}`);
+
+	// 3. Events add up to the arena's own counters.
+	const { rounds } = await fetchRounds();
+	const staked = rounds.reduce((s, r) => s + r.stake, 0n);
+	const paid = rounds.reduce((s, r) => s + r.payout, 0n);
+	check('one RoundPlayedEvent per round', BigInt(rounds.length) === arena.rounds, `${rounds.length} events, arena.rounds ${arena.rounds}`);
+	check('events add up to total staked and total paid', staked === arena.totalStaked && paid === arena.totalPaid, `staked ${staked}, paid ${paid}`);
+
+	type Ev = { events: { nodes: { contents: { json: Record<string, string> } }[] } };
+	const evq = `query($t: String!) { events(first: 50, filter: { type: $t }) { nodes { contents { json } } } }`;
+	const sum = async (name: string, field: string) =>
+		(await gql<Ev>(evq, { t: `${PACKAGE_ID}::arena::${name}` })).events.nodes.filter((n) => n.contents.json.arena_id === ARENA_ID).reduce((s, n) => s + BigInt(n.contents.json[field]), 0n);
+	const opened = await sum('ArenaOpenedEvent', 'bankroll');
+	const funded = await sum('BankrollFundedEvent', 'amount');
+	const withdrawn = await sum('BankrollWithdrawnEvent', 'amount');
+	const expected = opened + funded - withdrawn + staked - paid;
+	check('bankroll = opened + funded - withdrawn + staked - paid', expected === arena.bankroll, `${expected} vs ${arena.bankroll} on chain`);
+
+	// 4. Every round follows the rules.
+	const bad = rounds.filter((r) => r.won !== r.roll > r.target || r.roll < 1 || r.roll > 6 || r.payout !== (r.won ? payoutFor(r.stake, r.target, arena.edgeBps) : 0n));
+	check('every round: win means roll above target, and the payout matches payout_for', bad.length === 0, bad.length ? `${bad.length} bad, first ${bad[0].digest}` : `${rounds.length} rounds checked`);
+	const faces = [1, 2, 3, 4, 5, 6].map((f) => rounds.filter((r) => r.roll === f).length);
+	check('rolls cover the die', faces.every((n) => n > 0) || rounds.length < 30, `faces 1..6: ${faces.join(' ')}`);
+	const board = leaderboard(rounds);
+	check('leaderboard nets add up to paid minus staked', board.reduce((s, x) => s + x.net, 0n) === paid - staked, `${board.length} players`);
+
+	// 5. Simulations, no money moves. A sender with SUI is needed to build; use the busiest player.
+	const sender = board.sort((a, b) => b.rounds - a.rounds)[0]?.player;
+	if (sender) {
+		const ok = await simulate(playTransaction(arena.minStake, 3), sender);
+		check('a valid round simulates', ok.success, ok.error?.message ?? 'success');
+
+		const t6 = await simulate(playTransaction(arena.minStake, 6), sender);
+		check('target 6 aborts with ETargetOutOfRange', /ETargetOutOfRange/.test(t6.error?.message ?? ''), short(t6.error?.message));
+
+		const low = await simulate(playTransaction(arena.minStake - 1n, 3), sender);
+		check('a stake below the minimum aborts with EStakeTooLow', /EStakeTooLow/.test(low.error?.message ?? ''), short(low.error?.message));
+
+		// The PTB rule: nothing but TransferObjects or MergeCoins may follow a call that takes Random.
+		const chained = playTransaction(arena.minStake, 3);
+		const extra = chained.add(coinWithBalance({ balance: 1n }));
+		chained.moveCall({ target: '0x2::coin::value', typeArguments: ['0x2::sui::SUI'], arguments: [extra] });
+		const after = await simulate(chained, sender);
+		check('a Move call after the roll is rejected', !after.success, short(after.error?.message));
+	}
+
+	// 6. The public_random lint, denied in Move.toml, stops a public function that takes Random.
+	const dir = mkdtempSync(join(tmpdir(), 'dice-lint-'));
+	try {
+		cpSync('move/dice_arena', dir, { recursive: true, filter: (p) => !p.includes('/build') });
+		writeFileSync(join(dir, 'sources', 'bad.move'), `module dice_arena::bad;\nuse sui::random::Random;\npublic fun peek(r: &Random, ctx: &mut TxContext): u8 { let mut g = r.new_generator(ctx); g.generate_u8_in_range(1, 6) }\n`);
+		let failed = false;
+		let out = '';
+		try {
+			execFileSync('sui', ['move', 'build', '--path', dir], { encoding: 'utf8', stdio: 'pipe' });
+		} catch (e) {
+			failed = true;
+			out = String((e as { stderr?: string; stdout?: string }).stdout ?? '') + String((e as { stderr?: string }).stderr ?? '');
+		}
+		check('a public function taking Random does not build', failed && /public_random|risky use of 'sui::random'/.test(out.replace(/\x1b\[[0-9;]*m/g, '')), failed ? 'error[ESL05007]' : 'it built');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+
+	const passed = results.every((r) => r.ok);
+	writeFileSync('scripts/.out/verify.json', JSON.stringify({ at: new Date().toISOString(), arena: ARENA_ID, package: PACKAGE_ID, rounds: rounds.length, passed, results }, null, 2));
+	console.log(passed ? 'PASS' : 'FAIL');
+	process.exit(passed ? 0 : 1);
+}
+
+const short = (m?: string) => (m ?? 'no error').replace(/\s+/g, ' ').slice(0, 140);
+
+main().catch((e) => {
+	console.error(e);
+	process.exit(1);
+});

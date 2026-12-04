@@ -1,0 +1,44 @@
+// Agent keys live in agents/.keys.json on the machine that runs them. The file is gitignored and
+// never uploaded; nothing here prints a secret key, only addresses.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
+
+export const KEYS_FILE = join(dirname(fileURLToPath(import.meta.url)), '.keys.json');
+
+type Stored = { name: string; strategy: string; secretKey: string };
+type File = { house?: { secretKey: string }; agents: Stored[] };
+
+export type Agent = { name: string; strategy: string; keypair: Ed25519Keypair; address: string };
+
+const read = (): File => (existsSync(KEYS_FILE) ? (JSON.parse(readFileSync(KEYS_FILE, 'utf8')) as File) : { agents: [] });
+const write = (f: File) => writeFileSync(KEYS_FILE, JSON.stringify(f, null, 2) + '\n', { mode: 0o600 });
+
+export function loadAgents(): Agent[] {
+	return read().agents.map((a) => {
+		const keypair = Ed25519Keypair.fromSecretKey(a.secretKey);
+		return { name: a.name, strategy: a.strategy, keypair, address: keypair.toSuiAddress() };
+	});
+}
+
+export function loadHouse(): Ed25519Keypair | null {
+	const h = read().house;
+	return h ? Ed25519Keypair.fromSecretKey(h.secretKey) : null;
+}
+
+/** Adds `count` new agents, cycling through the given strategies, and a house key if there is none. */
+export function createAgents(count: number, strategies: string[]): { house: Ed25519Keypair; added: Agent[] } {
+	const f = read();
+	if (!f.house) f.house = { secretKey: Ed25519Keypair.generate().getSecretKey() };
+	const added: Agent[] = [];
+	for (let i = 0; i < count; i++) {
+		const strategy = strategies[(f.agents.length + i) % strategies.length];
+		const keypair = Ed25519Keypair.generate();
+		const name = `${strategy}-${f.agents.length + i + 1}`;
+		added.push({ name, strategy, keypair, address: keypair.toSuiAddress() });
+	}
+	f.agents.push(...added.map((a) => ({ name: a.name, strategy: a.strategy, secretKey: a.keypair.getSecretKey() })));
+	write(f);
+	return { house: Ed25519Keypair.fromSecretKey(f.house.secretKey), added };
+}
