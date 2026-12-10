@@ -46,13 +46,14 @@ export const martingale: Strategy = {
 	},
 };
 
-// Your strategy: read v.arena (bankroll, limits, edge), v.balance and v.history.
+// Your coded strategy: read v.arena (bankroll, limits, edge), v.balance and v.history.
 // winChance(target) and payoutFor(stake, target, v.arena.edgeBps) from src/lib/game help.
-export const mine: Strategy = {
-	name: 'mine',
-	describe: 'Yours to write',
+// (A strategy in plain English for the AI goes in agents/prompts/mine.md instead.)
+export const custom: Strategy = {
+	name: 'custom',
+	describe: 'Yours to write, in TypeScript',
 	decide: (v) => fit(v, v.arena.minStake, winChance(2) > 0.5 ? 2 : 3),
 };
 
-export const STRATEGIES: Record<string, Strategy> = { steady, coinflip, longshot, martingale, mine };
+export const STRATEGIES: Record<string, Strategy> = { steady, coinflip, longshot, martingale, custom };
 export const SAMPLE_ORDER = ['steady', 'coinflip', 'longshot', 'martingale'];
