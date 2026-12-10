@@ -33,7 +33,7 @@ export function createAgents(count: number, strategies: string[]): { house: Ed25
 	if (!f.house) f.house = { secretKey: Ed25519Keypair.generate().getSecretKey() };
 	const added: Agent[] = [];
 	for (let i = 0; i < count; i++) {
-		const strategy = strategies[(f.agents.length + i) % strategies.length];
+		const strategy = strategies[i % strategies.length];
 		const keypair = Ed25519Keypair.generate();
 		const name = `${strategy}-${f.agents.length + i + 1}`;
 		added.push({ name, strategy, keypair, address: keypair.toSuiAddress() });
@@ -41,6 +41,17 @@ export function createAgents(count: number, strategies: string[]): { house: Ed25
 	f.agents.push(...added.map((a) => ({ name: a.name, strategy: a.strategy, secretKey: a.keypair.getSecretKey() })));
 	write(f);
 	return { house: Ed25519Keypair.fromSecretKey(f.house.secretKey), added };
+}
+
+/** Gives an existing agent another strategy, coded or plain English. Its key and address stay. */
+export function setStrategy(name: string, strategy: string): Agent {
+	const f = read();
+	const a = f.agents.find((x) => x.name === name);
+	if (!a) throw new Error(`No agent called ${name}`);
+	a.strategy = strategy;
+	write(f);
+	const keypair = Ed25519Keypair.fromSecretKey(a.secretKey);
+	return { name: a.name, strategy, keypair, address: keypair.toSuiAddress() };
 }
 
 /** A named extra player, such as the browser test wallet. Created on first use. */

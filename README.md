@@ -13,9 +13,9 @@ Testnet only. Nothing here touches mainnet.
 | Path | What |
 |---|---|
 | `move/dice_arena` | The Move package: a shared arena, the bankroll, one private `entry fun play` with `&Random`, events, a derived admin cap, 20 tests. See its README |
-| `agents/` | The players: an Ed25519 key per agent, four strategies and your own, a CLI to create, fund and run them. See its README |
+| `agents/` | The players: an Ed25519 key per agent, coded strategies, AI strategies in plain English (`agents/prompts/`, `agents/brain.ts`), a CLI to create, fund and run them. See its README |
 | `src/` | The projector screen: arena stats, the last roll, the leaderboard and a live feed, all read from chain, plus a play card for any Sui wallet |
-| `scripts/verify.ts` | 14 checks against testnet: ids, events, totals, bankroll to the MIST, aborts, the PTB rule, the lint. No money moves |
+| `scripts/verify.ts` | 19 checks against testnet: ids, events, totals, bankroll to the MIST, aborts, the PTB rule, how the brain reads replies, the lint. No money moves |
 | `scripts/e2e.ts` | Headless Chrome on the live site: stats against chain, then one real round signed by a test wallet |
 | `setup/` | Setting up Claude Code, Cursor or Codex for Sui: skills, the docs MCP server, an agent config |
 | `CLAUDE.md`, `AGENTS.md` | This repo's agent config: current APIs and the randomness rules |
@@ -48,6 +48,15 @@ pnpm agents new 3          # three agents, keys in agents/.keys.json (gitignored
 pnpm agents fund 0.3       # 0.3 SUI to each
 pnpm agents play 10        # each plays up to 10 rounds, all at once
 pnpm agents status         # balances and the leaderboard from events
+```
+
+AI agents play a strategy written in plain English (`agents/prompts/*.md`). They need one AI key in `.env`; Groq's is free:
+
+```sh
+cp .env.example .env                       # paste GROQ_API_KEY
+pnpm agents new 2 careful greedy           # two AI agents
+pnpm agents fund 0.4 careful greedy
+pnpm agents play 5 careful greedy          # greedy asks for 0.25 SUI and the arena refuses it
 ```
 
 To run your own arena, publish the package (`cd move/dice_arena && sui client publish`, about 1.07 SUI), put the new package id in `src/lib/config.ts`, then `pnpm agents new 5` (it also makes a house key), `pnpm agents house-fund 6` and `pnpm agents open 5`, and put the new arena id in `config.ts`.

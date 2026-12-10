@@ -13,7 +13,44 @@ pnpm agents status         # the arena, each agent's balance, and the leaderboar
 
 Funding uses `sui client send-funds --from-address-balance`, so the CLI's key never leaves the CLI. The harness checks the CLI is on testnet before it sends anything. To play on an existing arena (the class arena is already open), skip `house-fund` and `open`.
 
-## Strategies
+## AI agents: a strategy in plain English
+
+An AI agent's strategy is a text file in `agents/prompts/`. Each round the harness shows an AI model the arena (limits, edge, bankroll), the odds, what the agent can still spend, its own last rounds, the table's last ten rolls, and the arena's refusal if its last move was refused. The model replies with one JSON move: a bet (stake and target) or a stop. No Move and no TypeScript needed to write one.
+
+```sh
+cp .env.example .env               # then paste a key: GROQ_API_KEY is free at console.groq.com
+pnpm agents new 4 careful bold streaky greedy
+pnpm agents fund 0.4 careful bold streaky greedy
+pnpm agents play 5 careful bold streaky greedy
+pnpm agents set careful-9 mine     # same key, your strategy from agents/prompts/mine.md
+```
+
+| Prompt | What it tells the model |
+|---|---|
+| `careful.md` | lowest target, minimum stake, stop if down 0.05 SUI |
+| `bold.md` | target 4 or 5 near the maximum, lock in a 0.2 SUI profit |
+| `streaky.md` | read the table's last rolls and believe in hot dice (it is wrong, and that is the lesson) |
+| `greedy.md` | opens with 0.25 SUI, above the 0.1 maximum, to see the arena refuse it |
+| `mine.md` | yours |
+
+The model only proposes. `agents/brain.ts` checks that the reply is a bet or a stop with a number and an integer, and nothing else; it does not clamp the stake or the target. The arena contract is the referee. Building the transaction simulates it, so a move the arena refuses fails there, before anything is signed, and costs no gas. The refusal goes back to the model on its next turn.
+
+Fail closed: a reply that is not exactly a bet or a stop is no move, never a default bet. Three non-moves or refusals in a row stop the agent.
+
+Providers: any OpenAI-compatible chat endpoint. `GROQ_API_KEY` (default model `openai/gpt-oss-120b`), `DEEPSEEK_API_KEY` (`deepseek-chat`), `OPENAI_API_KEY` (`gpt-4.1-mini`), or `AI_API_KEY` with `AI_BASE_URL` and `AI_MODEL` for anything else. `AI_MODEL` overrides the default. Groq's free tier allows 8,000 tokens a minute, about ten moves a minute per key; on a 429 the brain waits as long as Groq asks, up to five times.
+
+Measured on 10 December 2026, Groq `openai/gpt-oss-120b`, class arena:
+
+| Agent | What happened | Digest |
+|---|---|---|
+| greedy-8 | asked 0.25 SUI on target 5: refused, "The stake is above the arena maximum", nothing sent | none, it never left the laptop |
+| greedy-8 | next turn, after the refusal: 0.1 SUI on target 5, roll 6, won 0.482, "max stake after refusal" | `EKqGW7PpFQ3xXHSnF3Q8qC9bNnyY1RJkynRU9ShFj19v` |
+| streaky-7 | "Recent rolls were mostly high (5,6,5,6,4), indicating hot dice": 0.05 SUI on target 3, roll 4, won | `8RjPjdnYoPpshsozttYEBwHHP9k4FiXf2NFAWL4gxnyi` |
+| careful-9 | 0.01 SUI on target 1, roll 2, won 0.001 | `9MfJEeyvWAguEsznEDMu2UifUV8G1jFgunf5AUzZkNbW` |
+
+greedy-8 sent four transactions in total, all successful; its four refused moves never reached the network.
+
+## Coded strategies
 
 `agents/strategies.ts`. A strategy gets `{ arena, balance, history }` and returns `{ stake, target }` or `null` to stop. `fit()` keeps every bet inside the arena's limits and keeps 0.05 SUI for gas.
 

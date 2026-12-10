@@ -9,6 +9,7 @@ import { deriveObjectID } from '@mysten/sui/utils';
 import { client, fetchRounds, leaderboard, readArena } from '../src/lib/chain';
 import { ARENA_ID, GRAPHQL_URL, PACKAGE_ID } from '../src/lib/config';
 import { payoutFor, playTransaction, toMist } from '../src/lib/game';
+import { parseMove } from '../agents/brain';
 
 const results: { check: string; ok: boolean; detail: string }[] = [];
 const check = (name: string, ok: boolean, detail: string) => {
@@ -86,6 +87,10 @@ async function main() {
 		const low = await simulate(playTransaction(arena.minStake - 1n, 3), sender);
 		check('a stake below the minimum aborts with EStakeTooLow', /EStakeTooLow/.test(low.error?.message ?? ''), short(low.error?.message));
 
+		// What an AI agent hits when it asks for more than the arena allows.
+		const high = await simulate(playTransaction(arena.maxStake + 1n, 3), sender);
+		check('a stake above the maximum aborts with EStakeTooHigh', /EStakeTooHigh/.test(high.error?.message ?? ''), short(high.error?.message));
+
 		// The PTB rule: nothing but TransferObjects or MergeCoins may follow a call that takes Random.
 		const chained = playTransaction(arena.minStake, 3);
 		const extra = chained.add(coinWithBalance({ balance: 1n }));
@@ -94,7 +99,16 @@ async function main() {
 		check('a Move call after the roll is rejected', !after.success, short(after.error?.message));
 	}
 
-	// 6. The public_random lint, denied in Move.toml, stops a public function that takes Random.
+	// 6. The brain's replies: only a well-formed bet or stop becomes a move; everything else is none.
+	const bet = parseMove('{"action":"bet","stake_sui":0.05,"target":3,"reason":"x"}');
+	check('the brain reads a bet', bet?.action === 'bet' && bet.stake === 50_000_000n && bet.target === 3, JSON.stringify(bet, (_, v) => (typeof v === 'bigint' ? v.toString() : v)));
+	check('the brain reads a stop', parseMove('{"action":"stop","reason":"done"}')?.action === 'stop', 'stop');
+	const junk = ['', 'I think target 3', '{"action":"bet","stake_sui":"0.05","target":3}', '{"action":"bet","stake_sui":-1,"target":3}', '{"action":"bet","stake_sui":0.05,"target":2.5}', '{"action":"all-in"}'];
+	check('the brain turns anything else into no move', junk.every((j) => parseMove(j) === null), `${junk.length} bad replies, 0 moves`);
+	const over = parseMove('{"action":"bet","stake_sui":0.25,"target":9}');
+	check('the brain leaves limits to the arena', over?.action === 'bet' && over.target === 9, 'target 9 passes the shape check; the contract refuses it');
+
+	// 7. The public_random lint, denied in Move.toml, stops a public function that takes Random.
 	const dir = mkdtempSync(join(tmpdir(), 'dice-lint-'));
 	try {
 		cpSync('move/dice_arena', dir, { recursive: true, filter: (p) => !p.includes('/build') });
