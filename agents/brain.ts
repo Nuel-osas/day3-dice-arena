@@ -132,7 +132,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * common on free tiers: Groq's is 8,000 tokens a minute) waits as long as the provider asks, up to
  * five times, then gives up.
  */
-export async function think(strategy: string, table: Table, p = provider()): Promise<{ move: Move | null; raw: string; ms: number }> {
+export async function think(strategy: string, table: Table, onWait?: (seconds: number) => void, p = provider()): Promise<{ move: Move | null; raw: string; ms: number }> {
 	if (!p) throw new Error('No AI key: set GROQ_API_KEY (free at console.groq.com), DEEPSEEK_API_KEY, OPENAI_API_KEY, or AI_API_KEY + AI_BASE_URL + AI_MODEL in .env');
 	const started = Date.now();
 	const body = JSON.stringify({
@@ -158,7 +158,9 @@ export async function think(strategy: string, table: Table, p = provider()): Pro
 		const j = (await r.json().catch(() => ({}))) as { choices?: { message?: { content?: string } }[]; error?: { message?: string } };
 		if (r.status === 429 && attempt < 5) {
 			const hinted = Number(j.error?.message?.match(/try again in ([\d.]+)s/)?.[1] ?? r.headers.get('retry-after') ?? 2);
-			await sleep(Math.min(30, (Number.isFinite(hinted) ? hinted : 2) + 0.5) * 1000);
+			const wait = Math.min(30, (Number.isFinite(hinted) ? hinted : 2) + 0.5);
+			onWait?.(wait);
+			await sleep(wait * 1000);
 			continue;
 		}
 		if (!r.ok) throw new Error(`${p.name} ${r.status}: ${j.error?.message ?? 'no message'}`);

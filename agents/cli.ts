@@ -110,6 +110,8 @@ async function sendRound(agent: Agent, stake: bigint, target: number): Promise<P
 		// Building the transaction simulates it first; a Move abort there means the arena refused the
 		// move before anything was signed, so no gas was paid.
 		if (/MoveAbort|'E[A-Z][A-Za-z]+'/.test(m)) throw new Refused(abortText(m));
+		// The agent's own wallet cannot cover the stake: refused by the network, also before signing.
+		if (/InsufficientCoinBalance|InsufficientFunds|insufficient/i.test(m)) throw new Refused('Not enough SUI in this agent\'s wallet for that stake');
 		throw e;
 	}
 	const ev = t.events?.find((e) => e.eventType === ROUND_EVENT);
@@ -131,12 +133,12 @@ async function codedTurn(agent: Agent, history: Past[]): Promise<{ played: Playe
 }
 
 /** An AI agent: the model reads the table and proposes a move; the arena decides. */
-async function aiTurn(agent: Agent, history: Past[], table: Round[], refused: string | undefined): Promise<{ move: Move | null; ms: number; raw: string }> {
+async function aiTurn(agent: Agent, history: Past[], table: Round[], refused: string | undefined, onWait: (s: number) => void): Promise<{ move: Move | null; ms: number; raw: string }> {
 	const strategy = readPrompt(agent.strategy);
 	if (!strategy) throw new Error(`agents/prompts/${agent.strategy}.md is missing`);
 	const [arena, balance] = await Promise.all([readArena(), suiBalance(agent.address)]);
 	const spendable = balance > GAS_RESERVE ? balance - GAS_RESERVE : 0n;
-	return think(strategy, { arena, spendable, history, recent: table, me: agent.address, refused });
+	return think(strategy, { arena, spendable, history, recent: table, me: agent.address, refused }, onWait);
 }
 
 async function cmdPlay(rounds: number, only: string[]) {
@@ -169,7 +171,20 @@ async function cmdPlay(rounds: number, only: string[]) {
 						}
 						played = r.played;
 					} else {
-						const { move, ms, raw } = await aiTurn(agent, history, table, refused);
+						let thought;
+						try {
+							thought = await aiTurn(agent, history, table, refused, (w) => say(agent, `waits ${w.toFixed(1)} s: the AI provider's rate limit`));
+						} catch (e) {
+							// The provider failed (rate limit after five waits, timeout, bad key): no move this turn.
+							misses += 1;
+							say(agent, `no move: the brain is unavailable (${(e instanceof Error ? e.message : String(e)).slice(0, 100)})`);
+							if (misses >= 3) {
+								say(agent, 'stops: three turns in a row without a move');
+								break;
+							}
+							continue;
+						}
+						const { move, ms, raw } = thought;
 						if (!move) {
 							misses += 1;
 							say(agent, `no move: the reply was not a bet or a stop (${raw.slice(0, 80).replace(/\s+/g, ' ')})`);
