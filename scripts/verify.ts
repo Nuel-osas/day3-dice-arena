@@ -10,6 +10,8 @@ import { client, fetchRounds, leaderboard, readArena } from '../src/lib/chain';
 import { ARENA_ID, GRAPHQL_URL, PACKAGE_ID } from '../src/lib/config';
 import { payoutFor, playTransaction, toMist } from '../src/lib/game';
 import { parseMove } from '../agents/brain';
+import { http1Opener } from '../agents/http1';
+import { watchRounds } from '../src/lib/live';
 
 const results: { check: string; ok: boolean; detail: string }[] = [];
 const check = (name: string, ok: boolean, detail: string) => {
@@ -111,7 +113,37 @@ async function main() {
 	const stranger = await simulate(playTransaction(arena.minStake, 1, ARENA_ID, { allowanceId: '0x8b38731edb58ec54f6ba4d6da7d05959414a3fa48f74f4f5c6231a514427075c', funder: OWNER }), '0xce433b6bd4edc0b5650c16dfcc272fc9f7864b909fa58a2179f91a838cd4f2ed');
 	check("another agent cannot spend greedy-8's budget", /ENotSpender|not the spender/.test(stranger.error?.message ?? ''), short(stranger.error?.message));
 
-	// 7. The brain's replies: only a well-formed bet or stop becomes a move; everything else is none.
+	// 7. The eyes: the subscription replays the latest round from just before its checkpoint, the
+	// same stream that then goes live. Nothing is sent.
+	const last = await gql<{ events: { nodes: { contents: { json: { round: string } } ; transaction: { effects: { checkpoint: { sequenceNumber: number } } } }[] } }>(
+		`query($t: String!) { events(last: 1, filter: { type: $t }) { nodes { contents { json } transaction { effects { checkpoint { sequenceNumber } } } } } }`,
+		{ t: `${PACKAGE_ID}::arena::RoundPlayedEvent` },
+	);
+	const lastNode = last.events.nodes[0];
+	const cp = lastNode.transaction.effects.checkpoint.sequenceNumber;
+	const wanted = BigInt(lastNode.contents.json.round);
+	const streamed = await new Promise<string>((resolve) => {
+		const started = Date.now();
+		const timer = setTimeout(() => {
+			stop();
+			resolve('nothing within 20 s');
+		}, 20_000);
+		const stop = watchRounds(
+			(r) => {
+				if (r.round !== wanted) return;
+				clearTimeout(timer);
+				stop();
+				resolve(`round ${r.round} from checkpoint ${cp} in ${Date.now() - started} ms`);
+			},
+			() => {},
+			http1Opener,
+			ARENA_ID,
+			cp - 1,
+		);
+	});
+	check('the live stream delivers the latest round', streamed.startsWith('round'), streamed);
+
+	// 8. The brain's replies: only a well-formed bet or stop becomes a move; everything else is none.
 	const bet = parseMove('{"action":"bet","stake_sui":0.05,"target":3,"reason":"x"}');
 	check('the brain reads a bet', bet?.action === 'bet' && bet.stake === 50_000_000n && bet.target === 3, JSON.stringify(bet, (_, v) => (typeof v === 'bigint' ? v.toString() : v)));
 	check('the brain reads a stop', parseMove('{"action":"stop","reason":"done"}')?.action === 'stop', 'stop');
@@ -120,7 +152,7 @@ async function main() {
 	const over = parseMove('{"action":"bet","stake_sui":0.25,"target":9}');
 	check('the brain leaves limits to the arena', over?.action === 'bet' && over.target === 9, 'target 9 passes the shape check; the contract refuses it');
 
-	// 8. The public_random lint, denied in Move.toml, stops a public function that takes Random.
+	// 9. The public_random lint, denied in Move.toml, stops a public function that takes Random.
 	const dir = mkdtempSync(join(tmpdir(), 'dice-lint-'));
 	try {
 		cpSync('move/dice_arena', dir, { recursive: true, filter: (p) => !p.includes('/build') });

@@ -13,6 +13,7 @@
 //   pnpm agents revoke careful   the owner ends that agent's budget; its next stake is refused
 //   pnpm agents sweep            agents send their winnings back to the owner, keeping gas
 //   pnpm agents status           the arena, each agent's balance, and the leaderboard from events
+//   pnpm agents watch            every round at the arena, live, as it lands on chain
 //   pnpm agents player browser 0.3   a named extra key (the e2e test wallet), funded with 0.3 SUI
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -21,6 +22,8 @@ import { coinWithBalance, Transaction } from '@mysten/sui/transactions';
 import { client, fetchRounds, leaderboard, readArena, RoundEventBcs, suiBalance, type Round } from '../src/lib/chain';
 import { ARENA_ID, EXPLORER, PACKAGE_ID, ROUND_EVENT } from '../src/lib/config';
 import { playTransaction, sui, toMist, type StakeSource } from '../src/lib/game';
+import { watchRounds } from '../src/lib/live';
+import { http1Opener } from './http1';
 import { abortText } from '../src/lib/sign';
 import { promptNames, provider, readPrompt, think, type Move } from './brain';
 import { addressBalance, budgetsFromGrant, grantTransaction, readBudget, revokeTransaction } from './budget';
@@ -234,8 +237,29 @@ async function cmdPlay(rounds: number, only: string[]) {
 		if (!ai) throw new Error('AI agents need a key: set GROQ_API_KEY (free at console.groq.com) or another provider in .env, see agents/brain.ts');
 		console.log(`brain: ${ai.name}, ${ai.model}`);
 	}
-	// The table: the last rounds anyone played, so AI agents can see what happens around them.
-	const table: Round[] = (await fetchRounds()).rounds.slice(-10);
+	// The table: the last rounds anyone played, so AI agents can see what happens around them. It
+	// starts from history and then stays current from the live stream, which also brings in players
+	// who are not ours (a student in the browser, another laptop's agents).
+	const table: Round[] = [];
+	const seen = new Set<bigint>();
+	const onTable = (r: Round) => {
+		if (seen.has(r.round)) return;
+		seen.add(r.round);
+		table.push(r);
+		table.sort((x, y) => Number(x.round - y.round));
+		if (table.length > 50) table.splice(0, table.length - 50);
+	};
+	const ours = new Set(agents.map((a) => a.address));
+	const names = new Map(loadAgents().map((a) => [a.address, a.name]));
+	const unwatch = watchRounds(
+		(r) => {
+			if (!ours.has(r.player) && !seen.has(r.round)) console.log(`${'(table)'.padEnd(14)}${names.get(r.player) ?? short(r.player)} rolled ${r.roll} on target ${r.target}, ${r.won ? 'won' : 'lost'}  round ${r.round}`);
+			onTable(r);
+		},
+		(st, err) => console.log(`${'(eyes)'.padEnd(14)}${st}${err ? `: ${err}` : ''}`),
+		http1Opener,
+	);
+	(await fetchRounds()).rounds.slice(-10).forEach(onTable);
 	const log: Record<string, unknown>[] = [];
 	const say = (a: Agent, text: string) => console.log(`${a.name.padEnd(14)}${text}`);
 	await Promise.all(
@@ -303,7 +327,7 @@ async function cmdPlay(rounds: number, only: string[]) {
 						}
 					}
 					history.push(played);
-					table.push({ digest: played.digest, timestampMs: played.timestampMs, round: played.round, player: agent.address, stake: played.stake, target: played.target, roll: played.roll, won: played.won, payout: played.payout, bankroll: played.bankroll });
+					onTable({ digest: played.digest, timestampMs: played.timestampMs, round: played.round, player: agent.address, stake: played.stake, target: played.target, roll: played.roll, won: played.won, payout: played.payout, bankroll: played.bankroll });
 					log.push({ agent: agent.name, strategy: agent.strategy, address: agent.address, kind: 'round', reason, digest: played.digest, target: played.target, roll: played.roll, won: played.won, stake: played.stake.toString(), payout: played.payout.toString(), round: played.round.toString(), gas: played.gas.toString(), computation: played.computation.toString(), storage: played.storage.toString() });
 					say(agent, `round ${String(played.round).padStart(4)}  stake ${sui(played.stake)}  target ${played.target}  roll ${played.roll}  ${played.won ? `WIN  +${sui(played.payout - played.stake)}` : 'loss'}  ${played.digest}${reason ? `  "${reason}"` : ''}`);
 				} catch (e) {
@@ -313,10 +337,25 @@ async function cmdPlay(rounds: number, only: string[]) {
 			}
 		}),
 	);
+	unwatch();
 	mkdirSync('scripts/.out', { recursive: true });
 	const file = `scripts/.out/agents-run-${Date.now()}.json`;
 	writeFileSync(file, JSON.stringify(log, null, 2));
 	console.log(`${log.filter((l) => l.kind === 'round').length} rounds played, ${log.filter((l) => l.kind === 'refused').length} refused; log in ${file}`);
+}
+
+async function cmdWatch() {
+	const names = new Map(loadAgents().map((a) => [a.address, a.name]));
+	console.log(`Watching ${short(ARENA_ID)} live. Ctrl+C to stop.`);
+	watchRounds(
+		(r) => {
+			const lag = ((Date.now() - r.timestampMs) / 1000).toFixed(1);
+			console.log(`${(names.get(r.player) ?? short(r.player)).padEnd(14)}round ${String(r.round).padStart(4)}  stake ${sui(r.stake)}  target ${r.target}  roll ${r.roll}  ${r.won ? `WIN  +${sui(r.payout - r.stake)}` : 'loss'}  seen ${lag} s after it ran`);
+		},
+		(st, err) => console.log(`${'(eyes)'.padEnd(14)}${st}${err ? `: ${err}` : ''}`),
+		http1Opener,
+	);
+	await new Promise(() => {});
 }
 
 async function cmdStatus() {
@@ -354,6 +393,7 @@ const commands: Record<string, () => Promise<void>> = {
 	revoke: () => cmdRevoke(args),
 	sweep: () => cmdSweep(args),
 	status: cmdStatus,
+	watch: cmdWatch,
 };
 const f = commands[cmd ?? ''];
 if (!f) {
