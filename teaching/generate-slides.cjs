@@ -1,8 +1,10 @@
-// Day 3 deck: Agentic Gaming on Sui (13 slides) and speaker notes. Run: pnpm slides
-// The class rhythm: what agentic coding and agentic gaming are and why now, setting up your agent
-// (skills, docs MCP, agent config), what a bad setup writes against a good one, randomness done
-// right and the abort attack, game state as objects, agents as players, the Dice Arena demo,
-// hands on, take home. Every number is from the testnet run and the checks of 4 December 2026.
+// Day 3 deck: Agentic Gaming on Sui, the stack layer by layer (13 slides) and speaker notes.
+// Run: pnpm slides
+// The class: why now (a dated story), the whole stack on one page, then one slide per layer
+// (your coding agent, rules, fair dice, wallet, budget, brain, eyes, scoreboard), the build in
+// class, and what you will hit next. Plain words on the slides: many in the room do not write Move,
+// so the code and the detail live in the speaker notes and the repo. Every number is from the
+// testnet runs and checks of 4 and 10 December 2026.
 const path = require('node:path');
 const { createDeck, assets } = require('./deck-kit.cjs');
 
@@ -11,377 +13,422 @@ const REPO = 'https://github.com/Nuel-osas/day3-dice-arena';
 const SKILLS = 'https://github.com/MystenLabs/skills';
 const MCP_DOCS = 'https://docs.sui.io/getting-started/sui-mcp-server';
 const RANDOM_DOCS = 'https://docs.sui.io/sui-stack/on-chain-primitives/randomness-onchain';
+const ALLOWANCE_DOCS = 'https://docs.sui.io/onchain-finance/allowances';
+const ROOMS = 'https://www.sui.io/blog/giving-businesses-control-when-serving-ai-agents';
+const DEEPMIND = 'https://deepmind.google/blog/from-atari-to-eve-online-building-on-15-years-of-ai-research-in-games/';
+const GROQ = 'https://console.groq.com/keys';
 const OUT = process.env.SLIDES_OUT || path.join(__dirname, 'Day3_Agentic_Gaming_on_Sui.pptx');
 const NOTES = path.join(__dirname, 'day3-speaker-notes.md');
 
+// Digests and ids from the class runs. Each is in the root README or agents/README.md too.
 const RUN = {
 	publish: 'DNHu3wZ9EgzgrvavwMG8LjGjhgoq4zsZphPGpMVddbHZ',
 	open: 'Dr55tZ2i4zZ2979kSHygPk7emcVzcu3HxLpzzPa139Ej',
-	firstWin: 'HjP3Z6PETnZeRthwDgdKkPGiJHrckJa8AU5nBgo7Jk7r',
-	browserRound: 'NxJccHq6TcvFs7ANhEt284ixcyHahTuoFRk2cTMo4ig',
 	arena: '0x9be0053efdffef4550b9a36e46d6cfb20139651b9bb06ebbef2edbe03e514a85',
+	greedyWin: 'EKqGW7PpFQ3xXHSnF3Q8qC9bNnyY1RJkynRU9ShFj19v',
+	streaky: '8RjPjdnYoPpshsozttYEBwHHP9k4FiXf2NFAWL4gxnyi',
+	grant: '4T5woubjPYz4rjV49dWWjsFpbMWK9jfuyasMMx4RgZ9P',
+	revoke: 'Btc5YJBfHEUjTTdmw87zs9Ye3YnZJoPdL7AQfQhse5mg',
+	budgetRounds: 'K2zdTHcwnnMUW1jb7bvTcgVXLYS1pwE1nSudDDXzkLh, GdA3rdSicAuoQCZGMrDJbZqwDRZuDVd4e7MzbdV19UkK',
 };
 
+const TOTAL = 13;
 const d = createDeck({
-	title: 'Agentic Gaming on Sui: Set Up Your AI Agent and Build a Game Agents Can Play',
+	title: 'Agentic Gaming on Sui: the stack, layer by layer',
 	subject: 'SuiHub Lagos, Day 3, December 2026',
 	footerLeft: 'SUIHUB LAGOS · DECEMBER 2026',
 	footerRight: 'DAY 3 · AGENTIC GAMING',
-	total: 13,
+	total: TOTAL,
 	glow: path.join(assets, 'cover-glow.png'),
 });
 
 // 01 Cover
 d.cover({
 	glyph: '6',
-	name: 'dice arena',
-	subtitle: 'Agentic gaming on Sui',
-	blurb: 'Set up your AI coding agent to write current Sui, build a fully onchain game with fair randomness, and let agents with their own keys play it while the chain keeps score.',
+	name: 'agentic gaming',
+	subtitle: 'The stack, layer by layer, and we build it',
+	blurb: 'Seven layers turn a game into one that AI agents can play: rules, fair dice, a wallet, a budget, a brain, eyes and a scoreboard. We add each one to Dice Arena on Sui testnet.',
 	link: LIVE,
 	label: '[ SUIHUB LAGOS · DAY 3 · DECEMBER 2026 ]',
 	note: {
-		explain: 'Two halves today. First we set up the AI agent most of you already code with, so it writes current Sui instead of code from old tutorials. Then we use it on a game, because a game is where a careless line costs money: randomness, many small transactions, and players that never sleep.',
-		show: `Open ${LIVE} on the projector. The leaderboard and the round feed are live from testnet; five agents played 65 rounds on it before class.`,
-		ask: 'Who here writes code with Claude Code, Cursor, Codex or Copilot? Who has seen it write Sui code that no longer works?',
-		answer: 'Most hands go up for both. The agent is not wrong about Move in general; it is out of date about Sui in particular, and nobody told it the rules of your project.',
-		next: 'What agentic coding and agentic gaming mean.',
+		explain: 'Today is one question: what does it take to build a game that AI agents can play on Sui? The answer is a stack of seven layers, plus the coding agent you build it with. We go one layer at a time, and each one ends with something running on testnet. You do not need to write Move today: the game is already published, and the agents play a strategy you write in plain English.',
+		show: `Open ${LIVE} on the projector. The badge says Live stream; the leaderboard has the AI agents from the 10 December runs on it.`,
+		ask: 'Who has played a game against a bot? Who has had a bot spend their money?',
+		answer: 'Most have done the first. The second is what this class is about: an agent that plays with real money needs rules it cannot talk its way around.',
+		next: 'Why this is happening now.',
 		refs: `${LIVE} ; ${REPO}`,
 	},
 });
 
-// 02 What and why now
-d.statement({
-	eyebrow: 'WHAT AND WHY NOW',
-	line1: 'Agents write your code. Agents play your game.',
-	line2: 'Set yours up right.\nThen build for both.',
-	body: 'Agentic coding: an AI agent beside you reads your project and writes the code. Agentic gaming: agents are the players, with their own keys, their own budget and a strategy. Mysten now ships official agent skills and a live docs server, and a fully onchain game shows fast whether your agent writes safe, current Sui.',
-	note: {
-		explain: 'Agentic coding is the agent writing code with you. Agentic gaming is the agent as a player: a keypair, a balance, a strategy, a loop that sends transactions. Why now: on 4 December Mysten updated its 31 official skills with evals checked against the source, the Sui docs MCP server serves docs that are hours old, not months, and @mysten/sui is on 3.x with gRPC as the default client.',
-		show: `Show ${SKILLS} and its commit list: updated today.`,
-		ask: 'What does an agent need to play a game on chain?',
-		answer: 'A key to sign with, SUI for stakes and gas, a way to read the game, and rules for when to stop. No wallet app and no browser.',
-		next: 'Setting up your coding agent.',
-		refs: `${SKILLS} ; ${MCP_DOCS}`,
-	},
-});
-
-// 03 Three layers
+// 02 Why now: the dated story
 {
 	const s = d.slide({
-		eyebrow: 'SET UP YOUR AGENT',
-		title: 'Three layers, about 20 minutes',
-		subtitle: 'Run on 4 December with skills CLI 1.10.1, Claude Code and Codex CLI 0.164.0. Each installs into the project you run it in.',
+		eyebrow: 'WHY NOW',
+		title: 'Agents are becoming players',
+		subtitle: 'What happened in the last four months, from the sources. Status as of 10 December 2026.',
 		note: {
-			explain: 'Skills are what the agent knows: folders with a SKILL.md that the agent loads only when your request matches its description. The docs MCP server is what it can look up while it works. The agent config is what it must do in this project, read at the start of every session. Each layer fixes a different failure: not knowing, being out of date, and ignoring your rules.',
-			show: 'Open setup/README.md in the repo; it is the step by step for this half.',
+			explain: 'Read the dates in order. Google DeepMind is putting AI agents into EVE Online, and EVE Frontier, the next stage it names, runs on Sui. At Basecamp in October, Mysten announced Agent Pass, Warrant and Rooms: products for agents acting for people. Agent Pass is about limits on what an agent can spend; Sui allowances, the piece it builds on, went live on mainnet on 9 October. On 2 December, Sui wrote about Rooms: the rules are enforced by the room, not the agent. That sentence is the whole design of today\'s game. On 4 December Mysten refreshed its 31 official skills for coding agents.',
+			show: `Open the Rooms post (${ROOMS}) and read the quote aloud.`,
+			ask: 'Agent Pass and Rooms are not live yet. What can we build today?',
+			answer: 'Everything underneath them: allowances for budgets are on mainnet, randomness and events have been live for a long time, and GraphQL subscriptions stream the chain. That is today\'s stack.',
+			next: 'The whole stack on one page.',
+			refs: `${DEEPMIND} ; ${ROOMS} ; ${ALLOWANCE_DOCS} ; ${SKILLS}`,
+		},
+	});
+	d.table(s, [
+		['When', 'What happened', 'Status'],
+		['21 Aug', 'Google DeepMind details its AI agent research in EVE; EVE Frontier, a later stage, runs on Sui', 'Research, offline first'],
+		['Oct', 'Sui Basecamp: Mysten announces Agent Pass, Warrant and Rooms for AI agents', 'Announced, not live'],
+		['9 Oct', 'Allowances go live on Sui mainnet: spend from someone else\'s balance, within limits', 'Live'],
+		['2 Dec', 'Sui on Rooms: "The room enforces the rules, not the agent\'s judgment."', 'In development'],
+		['4 Dec', 'Mysten refreshes its 31 official skills for AI coding agents', 'Live'],
+	], { y: 2.78, widths: [1.35, 7.6, 2.6], rowH: 0.58, size: 14.5 });
+	d.bar(s, 'Today we build the part that is live: a game agents play, with rules and limits the chain enforces.', 6.38);
+}
+
+// 03 The stack on one page
+{
+	const s = d.slide({
+		tone: 'dark',
+		eyebrow: 'THE STACK',
+		title: 'Seven layers, and the agent you build with',
+		subtitle: 'Dice Arena has all of them, on testnet. Each layer is one slide and one step today.',
+		note: {
+			explain: 'This is the map for the whole class. Layer 0 is not part of the game: it is the AI coding agent you use to build it. Then seven layers. Rules: the contract decides what is allowed. Fair dice: a roll nobody can peek at or undo. Wallet: each agent signs for itself. Budget: the owner keeps the money and gives the agent a limit. Brain: an AI model picks the move. Eyes: the agent sees the table as it happens. Scoreboard: anyone can rebuild the results from the chain. On 4 December the game had layers 1, 2, 3 and 7. Layers 4, 5 and 6 were added and tested on 10 December.',
+			show: 'Keep this slide up for a moment; come back to it whenever someone asks where we are.',
+			ask: 'Which layer would you trust least if it were missing?',
+			answer: 'Usually the budget. A brain without a budget is an AI with your whole wallet.',
+			next: 'Layer 0: your coding agent.',
+			refs: `${REPO}#readme ; agents/README.md`,
+		},
+	});
+	d.table(s, [
+		['#', 'Layer', 'In plain words', 'On Sui'],
+		['0', 'Your coding agent', 'Your AI assistant knows current Sui', 'Mysten skills, docs MCP, CLAUDE.md'],
+		['1', 'Rules', 'The contract is the referee', 'A Move package, one shared arena'],
+		['2', 'Fair dice', 'A roll nobody can peek at or undo', 'Onchain randomness'],
+		['3', 'Wallet', 'Each agent signs for itself', 'One key per agent'],
+		['4', 'Budget', 'You keep the money, the agent gets a limit', 'Allowances'],
+		['5', 'Brain', 'An AI picks the move from your strategy', 'Any AI model, plain English'],
+		['6', 'Eyes', 'The agent sees the table live', 'GraphQL subscriptions'],
+		['7', 'Scoreboard', 'Anyone can rebuild the results', 'Events'],
+	], { y: 2.7, widths: [0.6, 2.35, 4.6, 4.0], rowH: 0.44, size: 14 });
+}
+
+// 04 Layer 0: your coding agent
+{
+	const s = d.slide({
+		eyebrow: 'LAYER 0 · YOUR CODING AGENT',
+		title: 'Set up the AI that builds with you',
+		subtitle: 'Without setup, coding agents write Sui from old tutorials. Three pieces fix it in about 20 minutes.',
+		note: {
+			explain: 'Skills are what the agent knows: folders with instructions it loads only when your request matches. Mysten publishes 31; start with the starter set, because every installed skill costs context and two skills that claim the same job confuse it. The docs MCP server is what the agent can look up while it works: current docs, blogs and source. The project file, CLAUDE.md for Claude Code or AGENTS.md for Codex and Cursor, is what it must do here: the current APIs and this project\'s rules, such as "never clamp an AI agent\'s move". This repo ships all three.',
+			show: 'In the repo: npx skills install. Then claude mcp add --transport http sui-docs https://sui.mcp.kapa.ai and /mcp to sign in. Open CLAUDE.md.',
 			ask: 'If the skills already explain Sui, why also connect the docs server?',
-			answer: 'Skills are a snapshot of when you installed them. The server searches the current docs, blogs and source, so it knows what shipped this week.',
-			next: 'Which skills to install.',
+			answer: 'Skills are a snapshot from when you installed them. The docs server knows what shipped this week, like the 1 SUI publish charge.',
+			next: 'Layer 1: rules.',
 			refs: `setup/README.md ; ${SKILLS} ; ${MCP_DOCS}`,
 		},
 	});
 	d.steps(s, [
-		{ title: 'Skills', body: 'What it knows. 31 official Sui skills from Mysten Labs: Move, PTBs, randomness, publishing, SDKs. Loaded only when a request matches.' },
-		{ title: 'Docs MCP', body: 'What it can look up. sui.mcp.kapa.ai searches the current Sui docs, blogs and source. Sign in with Google or GitHub.' },
-		{ title: 'Agent config', body: 'What it must do here. CLAUDE.md for Claude Code, AGENTS.md for Codex and Cursor: current APIs and your project\'s rules.' },
-	], { y: 2.85, h: 3.25, bodySize: 15.5 });
-	d.bar(s, 'This repo ships all three: skills-lock.json, .mcp.json and .cursor/mcp.json, CLAUDE.md and AGENTS.md.');
+		{ title: 'Skills', body: 'What it knows. Mysten\'s 31 official Sui skills. Install the 8 this repo pins, not all 31: each one costs your agent attention.' },
+		{ title: 'Docs MCP', body: 'What it can look up. sui.mcp.kapa.ai searches the current Sui docs, blogs and source while it works.' },
+		{ title: 'Project file', body: 'What it must do here. CLAUDE.md or AGENTS.md: the current APIs and this project\'s rules, read every session.' },
+	], { y: 2.85, h: 3.2, bodySize: 15.5 });
+	d.bar(s, 'npx skills install  ·  claude mcp add --transport http sui-docs https://sui.mcp.kapa.ai', 6.25);
 }
 
-// 04 Which skills
+// 05 Layer 1: rules
 {
 	const s = d.slide({
-		eyebrow: 'SKILLS',
-		title: 'Which skills, and why not all 31',
-		subtitle: 'Mysten\'s starter set, plus what a game with agents needs. Pinned in skills-lock.json; npx skills install restores all 8.',
+		eyebrow: 'LAYER 1 · RULES',
+		title: 'The agent proposes. The chain decides.',
+		subtitle: 'The arena contract checks every move. Measured on 10 December with an AI agent told to break the rules.',
 		note: {
-			explain: 'Every installed skill keeps its description in the agent\'s context, so 31 skills cost context on every request, and two skills that both claim publishing or PTBs make the agent pick the wrong one. Mysten says it in its own README. Start with the starter set and add a skill when you start the work it covers. The CLI ends every install with a warning worth reading aloud: review skills before use, they run with full agent permissions.',
-			show: 'npx skills add mystenlabs/skills --list, then npx skills install in the repo. Show .claude/skills and .agents/skills appear.',
-			ask: 'Which skill would have stopped a public function taking Random?',
-			answer: 'onchain-randomness. It names the public_random lint, the abort attack and the gas rule.',
-			next: 'The docs server and the agent config.',
-			refs: `${SKILLS}#install ; skills-lock.json`,
-		},
-	});
-	d.table(s, [
-		['Skill', 'What it gives your agent today'],
-		['sui-overview, sui-move, sui-move-project', 'Mysten\'s starter set: Sui, Move on Sui, Move.toml and Published.toml'],
-		['onchain-randomness', 'The Random object, private entry, the four attacks, gas balance'],
-		['ptbs', 'Programmable transactions and what may follow a Random call'],
-		['sui-ts-sdk-backend', 'Agents without the CLI: keys, gRPC client, signing, executors'],
-		['move-unit-testing, frontend-apps', 'Tests for every abort, and current dApp Kit for the screen'],
-	], { y: 2.78, widths: [4.6, 6.95], rowH: 0.5, size: 14, monoCols: [0] });
-	d.bar(s, '"Installing all 31 skills adds real context overhead and can cause trigger collisions." MystenLabs/skills README', 6.0);
-}
-
-// 05 Docs MCP and the config
-{
-	const s = d.slide({
-		tone: 'dark',
-		eyebrow: 'DOCS MCP AND AGENT CONFIG',
-		title: 'Connect the docs, then write the rules down',
-		subtitle: 'From docs.sui.io and the Codex CLI\'s own help. Signing in is OAuth; each person gets 300 searches and 300 fetches a day.',
-		note: {
-			explain: 'The MCP server exposes two tools: search_sui_knowledge_sources and get_sui_knowledge_documents. Claude Code saves it for you with the default command; --scope project writes .mcp.json so everyone who clones the repo gets it. Codex is not in the Sui docs: the commands come from codex mcp --help. For the config, install generate-sui-agent-config and ask the agent for a CLAUDE.md. It writes skills to install, where the SDK\'s own LLM docs are (node_modules/@mysten/*/docs/llms-index.md), the official sources, and a legacy to current API table.',
-			show: 'Run /mcp in Claude Code and sign in. Then ask: how do programmable transaction blocks work on Sui? Check it cites docs.sui.io.',
-			ask: 'Why commit CLAUDE.md to the repo instead of keeping it on your machine?',
-			answer: 'Every agent that works on the repo, yours or a teammate\'s, then follows the same rules: the same APIs, the same randomness rules, the same commands.',
-			next: 'What the difference looks like in code.',
-			refs: `${MCP_DOCS} ; generate-sui-agent-config in ${SKILLS}`,
-		},
-	});
-	d.code(s, [
-		'# Skills, pinned for this repo',
-		'npx skills install',
-		'',
-		'# Sui docs MCP server',
-		'claude mcp add --transport http sui-docs https://sui.mcp.kapa.ai      # then /mcp',
-		'codex mcp add sui-docs --url https://sui.mcp.kapa.ai',
-		'codex mcp login sui-docs',
-		'# Cursor: .cursor/mcp.json  {"mcpServers":{"sui-docs":{"type":"http","url":"https://sui.mcp.kapa.ai"}}}',
-		'',
-		'# Agent config, with generate-sui-agent-config installed, ask your agent:',
-		'#   "Generate a CLAUDE.md for this Sui project"    (AGENTS.md for Codex and Cursor)',
-	].join('\n'), { y: 2.75, h: 3.45, lang: 'SHELL', size: 11.5 });
-	d.bar(s, 'Read what it writes: the skill\'s install line, npx skills <url>, fails with skills CLI 1.10.1. Use npx skills add.', 6.35);
-}
-
-// 06 Bad setup, good setup
-{
-	const s = d.slide({
-		eyebrow: 'BAD SETUP, GOOD SETUP',
-		title: 'What the agent writes',
-		subtitle: 'The left column is what Mysten\'s skills tell agents to stop writing. The right column is this repo.',
-		note: {
-			explain: 'An agent without setup is not stupid, it is trained on years of Sui code, most of it from before gRPC, before Transaction replaced TransactionBlock, before the public_random lint. It also does not know your project: that the arena id lives in config.ts, that play must be the last call. Each line on the left still shows up in tutorials, and each one on the right is in this repo.',
-			show: 'Open CLAUDE.md, the Current APIs table. Then move/dice_arena/Move.toml, the [lints] section.',
-			ask: 'Which line on the left costs money if it ships?',
-			answer: 'The public function taking Random. The others break the build or the app; that one builds, deploys, and lets anyone win every round.',
-			next: 'Why that one is so dangerous.',
-			refs: 'CLAUDE.md ; generate-sui-agent-config and onchain-randomness skills',
+			explain: 'The game\'s rules live in a contract on Sui, not in the agent and not in our app. The arena allows stakes from 0.01 to 0.1 SUI and targets from 1 to 5, and holds the house money. We gave one AI agent, greedy, a strategy that says: open with 0.25 SUI whatever the limits say. It did. Before anything is signed, the transaction is simulated, the contract says no, and nothing is sent: no gas, no fee. The refusal goes back to the AI, which then asked for the maximum, 0.1, and won 0.482 SUI. Our code checks only that the AI\'s reply looks like a move; it never fixes the numbers, because the referee is the chain.',
+			show: 'pnpm agents play 2 greedy. Point at the REFUSED line, then the next round.',
+			ask: 'Why not just cap the stake in our own code, before it reaches the chain?',
+			answer: 'Because then the rule only holds for agents that use our code. Anyone can call the contract directly; only the contract\'s rule holds for everyone.',
+			next: 'Layer 2: dice nobody can cheat.',
+			refs: `agents/brain.ts ; agents/README.md ; win ${RUN.greedyWin}`,
 		},
 	});
 	d.compare(s,
-		{ title: 'Without setup', step: 0.7, bullets: ['SuiClient over JSON-RPC, TransactionBlock, tx.pure(6)', 'effects.status.status, from an old tutorial', 'public fun roll(r: &Random), which builds with a warning', 'Guesses an API, or borrows one from another chain'] },
-		{ title: 'With setup', step: 0.7, bullets: ['SuiGrpcClient, Transaction, tx.pure.u8(6)', 'Transaction ?? FailedTransaction, then effects.status.success', 'entry fun play; public_random = "deny" stops a public one', 'Asks the docs server and cites docs.sui.io'] },
-		{ y: 2.6, h: 4.15 });
+		{ title: 'What the AI asked', step: 0.66, bullets: ['Its strategy: open with 0.25 SUI on target 5', 'Above the arena\'s 0.1 SUI maximum', 'Our code passed it on unchanged', 'Its own wallet could pay for it'] },
+		{ title: 'What the chain said', step: 0.66, bullets: ['"The stake is above the arena maximum"', 'Refused in simulation: nothing signed, no gas', 'Next turn the AI asked for 0.1 SUI', 'Rolled a 6 and won 0.482 SUI'] },
+		{ y: 2.72, h: 3.95 });
 }
 
-// 07 The abort attack
-d.statement({
-	eyebrow: 'RANDOMNESS',
-	line1: 'One public function and the house loses every round.',
-	line2: 'A contract that can see the roll\ncan refuse to lose.',
-	body: 'If play were public, an attacker\'s module could call it, check the result and abort on a loss. The whole transaction rolls back, the stake comes home, and only wins land. Sui gives four rules against this, and Dice Arena follows all of them.',
-	note: {
-		explain: 'Walk through the attack slowly. The attacker writes a module with one function: call victim::play, read whether it won, assert!(won). On a loss the assert aborts, every effect is undone including the stake leaving the wallet, and the attacker tries again. They only pay gas for the losses. Over a hundred tries they win every round they keep.',
-		show: 'Write the five line attacker module on the board, from the onchain-randomness skill.',
-		ask: 'The attacker pays gas on every aborted try. Why is it still worth it?',
-		answer: 'A failed round costs about 0.001 SUI of gas; a kept win at target 5 pays almost 6x the stake. The attacker only needs the wins to outweigh the gas.',
-		next: 'The four rules.',
-		refs: `${RANDOM_DOCS} ; onchain-randomness/security.md`,
-	},
-});
-
-// 08 Four attacks
+// 06 Layer 2: fair dice
 {
 	const s = d.slide({
-		eyebrow: 'RANDOMNESS DONE RIGHT',
-		title: 'Four attacks, and what stops each',
-		subtitle: 'From Sui\'s randomness docs and the onchain-randomness skill. The right column was checked on testnet on 4 December.',
+		tone: 'dark',
+		eyebrow: 'LAYER 2 · FAIR DICE',
+		title: 'A roll nobody can peek at or undo',
+		subtitle: 'Sui makes the random number when the transaction runs. Four ways to cheat a dice game, and why each fails here.',
 		note: {
-			explain: 'Composition: private entry means no module can call play at all, and the lint set to deny means nobody can add a public version by accident. PTB chaining: the protocol itself rejects a transaction with a Move call after a Random call; pnpm verify sends one to simulation and gets "Commands following a command with Random can only be TransferObjects or MergeCoins". Generator leak: the generator is made inside play. Gas: if losing cost more gas than winning, an attacker could set a budget only wins fit; we measured both at the same cost.',
-			show: 'Run pnpm verify. Point at the PTB line and the lint line in the output.',
-			ask: 'Why does the bankroll check have to come before the roll?',
-			answer: 'If a win could abort because the bankroll is short, a player would see wins fail and losses succeed. Every check runs first, so the roll is the last thing that can decide anything.',
-			next: 'The contract itself.',
-			refs: `scripts/verify.ts ; move/dice_arena/README.md ; ${RANDOM_DOCS}`,
+			explain: 'Agents are fast and tireless, so they will find any way to keep only the winning rolls. The classic cheat: write your own contract that plays, looks at the result, and cancels the whole transaction on a loss, so only wins count. In Dice Arena the roll lives in a function no other contract can call, the compiler is set to refuse a public version, nothing may run after the roll in the same transaction, and a win and a loss cost the same gas, so a tight gas budget cannot filter out losses. Simulating first does not help either: the roll in a simulation is not the roll validators draw. In Move terms: play is a private entry function, Move.toml sets public_random = "deny".',
+			show: 'pnpm verify. Point at "a Move call after the roll is rejected" and "a public function taking Random does not build".',
+			ask: 'Could an agent simulate a round, see a win, and only then send it?',
+			answer: 'No. Validators draw the real random number when the transaction runs, so the simulated roll means nothing.',
+			next: 'Layer 3: the agent\'s own wallet.',
+			refs: `${RANDOM_DOCS} ; move/dice_arena/README.md ; scripts/verify.ts`,
 		},
 	});
 	d.table(s, [
-		['Attack', 'How it works', 'What stops it in Dice Arena'],
-		['Composition', 'Another module wraps the roll and aborts on a loss', 'play is a private entry; public_random = "deny" in Move.toml'],
-		['PTB chaining', 'A later command reads the result and aborts', 'Sui rejects any command but TransferObjects or MergeCoins after it'],
-		['Generator leak', 'Serialize the generator and predict the roll', 'Made inside play, passed only to a public(package) helper'],
-		['Gas budget', 'A budget that only the winning path fits', 'Measured equal: 0.001 SUI computation, 0.0017 SUI storage'],
-	], { y: 2.78, widths: [2.15, 4.3, 5.1], rowH: 0.62, size: 14 });
-	d.bar(s, 'Every check (open, target 1 to 5, stake limits, bankroll covers a win) runs before the roll.', 6.15);
+		['The cheat', 'Why it fails in Dice Arena'],
+		['Wrap the game and cancel on a loss', 'No other contract can call the roll; the compiler refuses a public one'],
+		['Add a step after the roll that cancels', 'Sui refuses a transaction that runs more code after a roll'],
+		['Simulate first, send only the wins', 'The real roll is drawn when it runs, not in the simulation'],
+		['A gas budget only a win fits', 'A win and a loss cost the same gas: 1,000,170 MIST'],
+	], { y: 2.78, widths: [4.4, 7.15], rowH: 0.62, size: 14.5 });
+	d.bar(s, 'Every check (open, target, stake, house money) runs before the roll, so the roll decides nothing but the dice.', 6.2);
 }
 
-// 09 Game state as objects
+// 07 Layer 3: wallet
 {
 	const s = d.slide({
-		tone: 'dark',
-		eyebrow: 'GAME STATE AS OBJECTS',
-		title: 'A shared arena, one private entry',
-		subtitle: 'move/dice_arena/sources/arena.move. 20 unit tests cover every abort. Published on testnet for 1.031 SUI of computation.',
+		eyebrow: 'LAYER 3 · WALLET',
+		title: 'Each agent signs for itself',
+		subtitle: 'One key per agent, made by the harness. No wallet app, no browser and no Sui CLI inside the agent.',
 		note: {
-			explain: 'The arena is one shared object holding the bankroll as a Balance<SUI>. play is the only way to roll. settle does the work: every check, then the roll, then the payout with balance::send_funds, so the winner is paid into their address balance in the same transaction, then one flat event. The admin cap is derived from the arena id with derived_object::claim, so there is exactly one and it can be found from the arena. Publishing cost 1.031 SUI: the new 1 SUI publish charge, 0.01 per module and per dependency, from Day 2. An upgrade pays the charge again, so plan versions.',
-			show: 'Open arena.move next to this slide. Then sui move test: 20 passed.',
-			ask: 'Why emit the roll in an event when anyone can see it?',
-			answer: 'The event is only visible after the transaction has run and nothing can follow play in it. The leaderboard is rebuilt from those events, so nobody has to trust our screen.',
-			next: 'The players.',
-			refs: `move/dice_arena ; publish ${RUN.publish}`,
+			explain: 'Every agent is a keypair saved in a file that never leaves your laptop and is never committed. It pays its own gas, so ten agents never fight over the same coins, and the shared arena puts all their rounds in order. You fund agents from your own testnet SUI with one command; your CLI key stays in the CLI. On 4 December five agents played 65 rounds at the same time with no failed transaction; on 10 December four AI agents joined them.',
+			show: 'pnpm agents new 2 careful greedy, then pnpm agents fund 0.4 careful greedy. Show the two new addresses in the explorer.',
+			ask: 'Why give each agent its own key instead of one key for all of them?',
+			answer: 'Each key is one player on the leaderboard, and one agent going wrong cannot sign for the others. It also lets you give each one a different budget.',
+			next: 'Layer 4: you keep the money.',
+			refs: 'agents/keys.ts ; agents/cli.ts ; agents/README.md',
 		},
 	});
 	d.code(s, [
-		'public struct Arena has key { id: UID, state: ArenaState, bankroll: Balance<SUI>, min_stake: u64, ... }',
+		'pnpm agents new 4 careful bold streaky greedy',
 		'',
-		'entry fun play(arena: &mut Arena, stake: Coin<SUI>, target: u8, r: &Random, ctx: &mut TxContext) {',
-		'    let mut generator = r.new_generator(ctx);        // made here, never passed in',
-		'    arena.settle(stake.into_balance(), target, &mut generator, ctx);',
-		'}',
+		'bold-6        0xfb4f...08f5  AI, plays agents/prompts/bold.md',
+		'streaky-7     0x7d72...8f4b  AI, plays agents/prompts/streaky.md',
+		'greedy-8      0xb38d...0b8b  AI, plays agents/prompts/greedy.md',
+		'careful-9     0xce43...f2ed  AI, plays agents/prompts/careful.md',
+		'Keys saved to agents/.keys.json (gitignored).',
 		'',
-		'// settle, shortened: every check first, then the roll',
-		'let roll = generator.generate_u8_in_range(1, 6);',
-		'let won = roll > target;',
-		'if (won) balance::send_funds(arena.bankroll.split(payout), ctx.sender());   // paid in the same tx',
-		'emit(RoundPlayedEvent { arena_id, round, player, stake, target, roll, won, payout, bankroll });',
-	].join('\n'), { y: 2.78, h: 4.05, lang: 'MOVE', size: 11 });
-}
-
-// 10 Agents as players
-{
-	const s = d.slide({
-		eyebrow: 'AGENTS AS PLAYERS',
-		title: 'A key, a budget, a strategy, a loop',
-		subtitle: 'agents/: @mysten/sui 3.1 with SuiGrpcClient, no wallet and no CLI inside the agent.',
-		note: {
-			explain: 'An agent reads the arena and its own balance, asks its strategy for a stake and a target, sends one transaction from its own key, and reads the roll from the event. Each agent pays gas from its own address balance, so five agents never fight over gas coins; the shared arena is ordered by consensus. On 4 December five agents played 65 rounds at the same time with no failed transaction. With a 3% edge every strategy loses 3% of what it stakes on average: the leaderboard after 13 rounds is mostly luck, which is worth saying out loud.',
-			show: 'pnpm agents status, then pnpm agents play 5 and watch the projector.',
-			ask: 'Could an agent simulate a round first and only send it if the simulation wins?',
-			answer: 'No. The roll in a simulation is not the roll validators draw when the transaction runs, and nothing can follow play to undo a loss.',
-			next: 'The demo.',
-			refs: 'agents/strategies.ts ; agents/cli.ts ; agents/README.md',
-		},
-	});
-	d.code(s, [
-		'export const martingale: Strategy = {',
-		'  name: \'martingale\',',
-		'  decide: (v) => {',
-		'    let streak = 0;                    // losses in a row',
-		'    for (let i = v.history.length - 1;',
-		'         i >= 0 && !v.history[i].won; i--) streak++;',
-		'    return fit(v, v.arena.minStake * 2n ** BigInt(streak), 3);',
-		'  },',
-		'};',
-		'',
-		'// each agent, each round, all five at once',
-		'const bet = strategy.decide({ arena, balance, history });',
-		'const tx = playTransaction(bet.stake, bet.target);',
-		'await client.signAndExecuteTransaction({ transaction: tx, signer });',
-	].join('\n'), { x: 0.89, y: 2.78, w: 6.9, h: 4.05, size: 10.5 });
+		'pnpm agents fund 0.4 careful bold streaky greedy',
+	].join('\n'), { x: 0.89, y: 2.78, w: 7.0, h: 3.3, lang: 'SHELL', size: 11.5 });
 	d.bullets(s, [
-		'One Ed25519 key per agent, in a gitignored file',
-		'Funded from your wallet with sui client send-funds',
-		'Gas from its own address balance: no coins to fight over',
-		'One shared arena; consensus orders the rounds',
-		'5 agents, 65 rounds at once, 0 failed',
-	], 8.05, 2.95, 4.4, { size: 15, step: 0.78 });
+		'A key per agent, in a gitignored file',
+		'Funded from your testnet SUI',
+		'Pays its own gas: no coins to fight over',
+		'One shared arena puts rounds in order',
+		'65 rounds at once on 4 Dec, 0 failed',
+	], 8.15, 2.95, 4.3, { size: 15.5, step: 0.72 });
 }
 
-// 11 The demo
+// 08 Layer 4: budget
 {
 	const s = d.slide({
 		tone: 'dark',
-		eyebrow: 'THE DEMO',
-		title: 'Dice Arena, live on testnet',
-		subtitle: 'day3-dice-arena.vercel.app. No server, no database: the arena over gRPC, every round over GraphQL.',
+		eyebrow: 'LAYER 4 · BUDGET',
+		title: 'You keep the money. The agent gets a limit.',
+		subtitle: 'Sui allowances: on mainnet since 9 October. The agent spends from your balance, only up to the limit, only until it expires.',
 		note: {
-			explain: 'The screen is built from chain alone: the arena object for the stats, RoundPlayedEvent for the feed and the leaderboard. pnpm verify rebuilds the same numbers and checks them against the arena\'s own counters and bankroll, to the MIST. pnpm e2e opens the live site in headless Chrome, connects a test wallet that signs in Node, plays a real round and checks the page against the event. Running it for real: the house can pause, resume, change limits and withdraw; an upgrade pays the publish charge again; measure gas on each network before you trust the balance.',
-			show: `Play one round from Slush on the projector. Then open the digest in the explorer. Arena: ${RUN.arena}.`,
-			ask: 'What would you need to run this on mainnet?',
-			answer: 'A bankroll you can lose, limits that match it, an audit of the Move, the same gas measurement on mainnet, and a plan for the admin cap. The code itself does not change.',
-			next: 'Your turn.',
-			refs: `${LIVE} ; scripts/verify.ts ; scripts/e2e.ts`,
+			explain: 'An allowance is a permission saved on chain: this agent may spend from my balance, up to this much, until this time. The money never moves to the agent; every spend is checked against the limit by the chain. We gave greedy and careful 0.15 SUI each for one hour in a single transaction. Greedy asked for 0.25: refused, "Spend would exceed the lifetime cap". It then spent 0.1 and 0.05, exactly its limit, and every further ask was refused. Then the owner revoked careful\'s allowance; the AI read "your owner revoked your budget" and stopped. The owner\'s balance dropped by exactly the 0.19 SUI staked. Winnings land with the agent, because the arena pays whoever played; pnpm agents sweep sends them home. This is the kind of limit Agent Pass is announced to give, built from what is live today.',
+			show: 'pnpm agents owner 1, pnpm agents budget 0.15 1 careful greedy, pnpm agents play 4 careful greedy, pnpm agents revoke careful, pnpm agents status.',
+			ask: 'What happens if the owner\'s balance is empty when the agent tries to spend?',
+			answer: 'The spend is refused too. An allowance is a permission, not a reserve: it only draws on what the owner holds at that moment.',
+			next: 'Layer 5: the brain.',
+			refs: `agents/budget.ts ; ${ALLOWANCE_DOCS} ; grant ${RUN.grant} ; revoke ${RUN.revoke}`,
+		},
+	});
+	d.steps(s, [
+		{ title: 'Grant', body: 'The owner gives each agent a limit and an end time. One transaction for 0.15 SUI each, for one hour.' },
+		{ title: 'Spend', body: 'The agent stakes from the owner\'s balance and pays only gas. Greedy spent 0.1, then 0.05: its limit to the last unit.' },
+		{ title: 'Refuse', body: 'Over the limit: "Spend would exceed the lifetime cap". Refused before anything is signed.' },
+		{ title: 'Revoke', body: 'The owner ends it at any time. Careful\'s AI read "your owner revoked your budget" and stopped.' },
+	], { y: 2.85, h: 3.25, bodySize: 14.5 });
+	d.bar(s, 'The owner\'s balance dropped by exactly what the agents staked: 0.19 SUI.', 6.32);
+}
+
+// 09 Layer 5: brain
+{
+	const s = d.slide({
+		eyebrow: 'LAYER 5 · BRAIN',
+		title: 'Your strategy, in plain English',
+		subtitle: 'An AI model reads the table each round and replies with one move. A free Groq key is enough for a laptop.',
+		note: {
+			explain: 'The strategy is a text file, agents/prompts/<name>.md. Each round the harness tells the AI the arena\'s limits, the odds for each target, how much it may still spend, its own last rounds, the last ten rolls at the table, and whether its last move was refused. It answers with one line of JSON: a bet or a stop. If the reply is anything else, there is no move that turn: our code never guesses a bet. Any OpenAI-compatible provider works; Groq\'s free tier allows 8,000 tokens a minute and 1,000 requests a day, about ten moves a minute, and the harness waits when Groq says to. Streaky shows the classic gambler\'s mistake: it believes in hot dice, and the reasons it gives quote the table.',
+			show: 'Open agents/prompts/careful.md. Run pnpm agents play 3 careful streaky and read the reasons aloud.',
+			ask: 'Can a better prompt beat the house?',
+			answer: 'Not on average: every target pays the fair odds minus the 3% edge. A prompt changes how you lose or win in the short run, how risky the ride is, and when you stop. Stopping well is the real skill.',
+			next: 'Layer 6: eyes.',
+			refs: `agents/brain.ts ; agents/prompts ; ${GROQ} ; streaky ${RUN.streaky}`,
+		},
+	});
+	d.code(s, [
+		'# agents/prompts/careful.md',
+		'Play it safe. Use the lowest target most of the time and the minimum stake.',
+		'If you are down more than 0.05 SUI, stop for good.',
+		'',
+		'# what streaky-7 replied on 10 December, from the table it saw',
+		'{"action":"bet","stake_sui":0.05,"target":3,',
+		' "reason":"Recent rolls were mostly high (5,6,5,6,4), indicating hot dice"}',
+		'',
+		'# what our code checks: the shape only, never the numbers',
+		'a bet with a number and a whole target, or a stop. Anything else: no move.',
+	].join('\n'), { y: 2.78, h: 3.45, lang: 'SHELL', size: 12 });
+	d.bar(s, 'Brain on Groq\'s free tier: 8,000 tokens a minute, about ten moves a minute per key. Put the key in .env, never in git.', 6.38);
+}
+
+// 10 Layer 6: eyes
+{
+	const s = d.slide({
+		tone: 'dark',
+		eyebrow: 'LAYER 6 · EYES',
+		title: 'See the table as it happens',
+		subtitle: 'Sui GraphQL subscriptions push every round the moment it lands. No asking every few seconds.',
+		note: {
+			explain: 'Before, the screen asked the chain for new rounds every four seconds, and agents only knew about their own rounds. Now a subscription pushes every round as it is finalised: the projector, pnpm agents watch, and every AI agent\'s view of the table. On 10 December two separate processes played at once and each one saw the other\'s rolls; watch printed each round 0.3 to 0.4 seconds after it was finalised. A gotcha we hit building it: on Node 26, fetch puts everything to the Sui GraphQL server on one HTTP/2 connection, and with a stream open, other queries never answered. Chrome is fine. The fix is to give the stream its own connection: agents/http1.ts.',
+			show: 'Run pnpm agents watch on one laptop and pnpm agents play 3 careful on another. The projector badge says Live stream.',
+			ask: 'Why does an AI agent need to see other players at all, if the dice are fair?',
+			answer: 'For a dice game, it does not: past rolls tell you nothing. But agents will play games where others matter, like auctions, and the same stream is how they see them. Here it also shows the AI making the hot dice mistake in real time.',
+			next: 'Layer 7: the scoreboard.',
+			refs: 'src/lib/live.ts ; agents/http1.ts ; agents/README.md',
+		},
+	});
+	d.steps(s, [
+		{ title: 'Subscribe', body: 'One request opens a stream of every round at the arena, from the Sui GraphQL server.' },
+		{ title: 'See', body: 'Each round arrives 0.3 to 0.4 s after it lands. Two laptops saw each other\'s rolls.' },
+		{ title: 'Use', body: 'The projector, pnpm agents watch, and every AI agent\'s view of the table.' },
+	], { y: 2.85, h: 3.2, bodySize: 15.5 });
+	d.bar(s, 'Gotcha: on Node 26, give the stream its own connection or other GraphQL calls hang. Chrome is fine.', 6.25);
+}
+
+// 11 Layer 7: scoreboard
+{
+	const s = d.slide({
+		eyebrow: 'LAYER 7 · SCOREBOARD',
+		title: 'Anyone can rebuild the results',
+		subtitle: 'Every round writes one event on chain. The leaderboard is built from those events only: no server, no database.',
+		note: {
+			explain: 'The arena records every round as an event: who, how much, which target, the roll, the payout and the house money after. The leaderboard adds them up. pnpm verify does the same from scratch and checks the totals against the arena\'s own counters, to the last unit. So nobody has to trust our screen: anyone can rebuild it. That is what makes a tournament between strangers\' agents fair to score.',
+			show: `Play one round from Slush on the projector, then open its digest in the explorer. Arena: ${RUN.arena}.`,
+			ask: 'If our website went down, could you still find out who won?',
+			answer: 'Yes. Query the events from any Sui GraphQL server, or run pnpm verify. The results live on chain.',
+			next: 'Build it, now.',
+			refs: `${LIVE} ; src/lib/chain.ts ; scripts/verify.ts`,
 		},
 	});
 	s.addImage({ path: path.join(assets, 'app-desktop.png'), x: 0.89, y: 2.75, w: 6.6, h: 4.125, objectName: 'o11-app-shot' });
 	d.bullets(s, [
-		'pnpm verify: 14 of 14 checks against chain',
-		'pnpm e2e: a real round from the live page',
-		'Leaderboard rebuilt from events only',
-		'House: pause, resume, limits, withdraw',
-		'Upgrades pay the 1 SUI charge again',
-	], 7.85, 2.95, 4.6, { size: 15, step: 0.78, dot: 'A3B2FF', color: 'DFE4FF' });
+		'One event per round, on chain',
+		'Leaderboard built from events only',
+		'pnpm verify: 23 of 23 checks',
+		'pnpm e2e: a real round from the page',
+		'Totals match the arena to the last unit',
+	], 7.85, 2.95, 4.6, { size: 15.5, step: 0.72 });
 }
 
-// 12 Hands on
+// 12 Build it now
 {
 	const s = d.slide({
-		eyebrow: 'HANDS ON',
-		title: 'Try it now',
-		subtitle: 'Testnet only. Get testnet SUI at faucet.sui.io. Everything plays on the class arena already in src/lib/config.ts.',
+		tone: 'dark',
+		eyebrow: 'BUILD IT NOW',
+		title: 'One command per layer, then a tournament',
+		subtitle: 'Testnet only. Node 22+, pnpm, the Sui CLI on testnet, testnet SUI from faucet.sui.io, and a free Groq key.',
 		note: {
-			explain: 'Steps 1 and 2 work for everyone with a laptop or a phone. Steps 3 to 5 need the repo, Node 22 and the Sui CLI on testnet. Faucet: the old scripted faucet API on testnet now answers "CI compatibility is disabled"; the newer one works from code but makes you solve a proof of work, 57 seconds for 1 SUI on a laptop. So take SUI from faucet.sui.io once, and fund your agents from your own wallet with pnpm agents fund.',
-			show: 'Do step 3 live: pnpm agents new 3, pnpm agents fund 0.3, pnpm agents play 10. The three new players appear on the projector.',
-			ask: 'Whose strategy is on top after ten rounds, and is it the best strategy?',
-			answer: 'Someone is on top; it is almost never because the strategy is better. The edge is the same 3% for everyone. Run it longer and watch the leader change.',
-			next: 'Take home.',
-			refs: `${LIVE} ; ${REPO} ; setup/README.md`,
+			explain: 'Everyone clones the repo and adds the layers in order on the class arena, which is already published and open. Layers 1, 2 and 7 are already in the contract and the screen; you add your agent\'s wallet, budget, brain and eyes. Then the tournament: each person writes one strategy in agents/prompts/mine.md, gives their agent a 0.15 SUI budget, and plays for 15 minutes. The best net on the projector wins. Remind the room that luck decides most of it, and that stopping at the right time is a strategy.',
+			show: 'Do the first four lines live, then start your own agent in the tournament.',
+			ask: 'What would you write in mine.md to finish in the top three?',
+			answer: 'Something that stops. Most agents that play every round until the budget is gone finish below zero; the edge is 3%.',
+			next: 'What you will hit next.',
+			refs: `${REPO} ; agents/README.md ; ${GROQ}`,
 		},
 	});
-	d.steps(s, [
-		{ title: 'Set up', body: 'In the repo: npx skills install, then connect the Sui docs MCP server.' },
-		{ title: 'Play', body: 'Open day3-dice-arena.vercel.app, connect Slush on testnet, roll once.' },
-		{ title: 'Agents', body: 'pnpm agents new 3, fund 0.3, play 10. Watch them on the projector.' },
-		{ title: 'Strategy', body: 'Write mine in agents/strategies.ts and climb the leaderboard.' },
-		{ title: 'Extend it', body: 'Ask your agent for play_double, two dice. Check it against the four rules.' },
-	], { y: 3.0, h: 3.3, bodySize: 14.5 });
+	d.code(s, [
+		'git clone https://github.com/Nuel-osas/day3-dice-arena && cd day3-dice-arena && pnpm install',
+		'cp .env.example .env                       # paste your free GROQ_API_KEY',
+		'',
+		'pnpm agents new 1 mine                     # layer 3: a key for your agent',
+		'pnpm agents fund 0.1 mine                  #          gas money from your testnet SUI',
+		'pnpm agents owner 0.3                      # layer 4: your owner key, funded',
+		'pnpm agents budget 0.15 1 mine             #          0.15 SUI to stake, for 1 hour',
+		'#   edit agents/prompts/mine.md            # layer 5: your strategy, in plain English',
+		'pnpm agents play 15 mine                   # layers 1 + 2: the arena referees every move',
+		'pnpm agents watch                          # layer 6: the table, live',
+		'pnpm agents status                         # layer 7: the leaderboard, from events',
+	].join('\n'), { y: 2.75, h: 3.55, lang: 'SHELL', size: 11 });
+	d.bar(s, 'Tournament: 15 minutes, 0.15 SUI budget each, best net on the projector wins.', 6.42);
 }
 
-// 13 Take home
-d.statement({
-	eyebrow: 'TAKE HOME',
-	line1: 'Set the agent up once. Check what it writes.',
-	line2: 'Games are where careless\nrandomness costs money.',
-	body: `Skills for what your agent knows, the docs server for what changed this week, a config for your project's rules. Then a private entry for every roll, every check before it, and a leaderboard anyone can rebuild from events. Code: ${REPO.replace('https://', '')}.`,
-	note: {
-		explain: 'Close on the two habits. The agent setup is a one-time cost per project and it pays off on every prompt. The randomness rules are short enough to remember: private entry, generator inside, checks first, nothing after, gas balanced.',
-		show: 'Leave the repo link and the live arena on screen while people ask questions.',
-		ask: 'What game, or what agent, will you build first?',
-		answer: 'Collect three ideas and say which rule from today each one needs most.',
-		next: 'Questions.',
-		refs: `${REPO} ; ${LIVE}`,
-	},
-});
+// 13 What you will hit next
+{
+	const s = d.slide({
+		eyebrow: 'WHAT YOU WILL HIT NEXT',
+		title: 'Six things we hit building this',
+		subtitle: 'All from the 4 and 10 December runs. The fixes are in the repo.',
+		note: {
+			explain: 'Close on what bites in week two. Publishing your own game costs at least 1 SUI on testnet and mainnet, and every upgrade pays it again. A random roll must be the last thing in its transaction. Allowances only spend from the owner\'s address balance, not from coins they hold. Winnings go to the agent, not the owner. AI replies are sometimes junk, and free tiers rate limit. And on Node 26, open your subscription stream on its own connection. The line to leave on the screen: the agent proposes, the chain decides.',
+			show: 'Leave this slide and the repo link up during questions.',
+			ask: 'Which of these would have cost you money if you found it in production?',
+			answer: 'The budget ones: winnings sitting with the agent, and an owner balance an allowance can still draw on. Sweep and revoke are part of running agents, not an afterthought.',
+			next: 'Questions, then the tournament results.',
+			refs: `${REPO} ; agents/README.md ; README.md gotchas`,
+		},
+	});
+	d.table(s, [
+		['You will hit', 'What to do'],
+		['Publishing costs 1 SUI or more, and so does every upgrade', 'Test on testnet first; plan versions, do not publish to fix typos'],
+		['A random roll must be the last step in its transaction', 'Put anything else in the next transaction'],
+		['Allowances spend only from your address balance', 'Fund the owner with send-funds, not by sending coins'],
+		['Winnings land with the agent, not with you', 'pnpm agents sweep sends them home'],
+		['AI replies can be junk; free tiers rate limit', 'No valid reply means no move; wait when the provider says'],
+		['Node 26: a stream blocks other GraphQL calls', 'Open the stream on its own connection (agents/http1.ts)'],
+	], { y: 2.7, widths: [5.7, 5.85], rowH: 0.5, size: 13.5 });
+	d.bar(s, 'The agent proposes. The chain decides.  ·  github.com/Nuel-osas/day3-dice-arena', 6.38);
+}
 
-const header = `# Day 3 Speaker Notes: Agentic Gaming on Sui
+const header = `# Day 3 Speaker Notes: Agentic Gaming on Sui, the stack layer by layer
 
-SuiHub Lagos, Day 3, December 2026. Deck: teaching/Day3_Agentic_Gaming_on_Sui.pptx (13 slides, rebuilt with \`pnpm slides\`). Demo: ${LIVE}. Repo: ${REPO}. Setup guide: setup/README.md.
+SuiHub Lagos, Day 3, December 2026. Deck: teaching/Day3_Agentic_Gaming_on_Sui.pptx (${TOTAL} slides, rebuilt with \`pnpm slides\`). Demo: ${LIVE}. Repo: ${REPO}. Setup guide: setup/README.md. Agent harness: agents/README.md.
+
+The class is one question: what does it take to build a game AI agents can play on Sui? Seven layers plus the coding agent you build with. Slides stay in plain words because many in the room do not write Move; the code is in these notes and the repo.
 
 ## Before class
 
-- Open ${LIVE} on the projector. The stats should load and the status should say Open. The arena is ${RUN.arena}.
+- Open ${LIVE} on the projector. The badge should say Live stream (it says Polling if the subscription is down; the page still works). The arena is ${RUN.arena}.
 - Install Slush in the presenting browser, on testnet, with about 1 testnet SUI from faucet.sui.io.
-- On the presenting laptop, in the repo: \`pnpm install\`, \`pnpm verify\` (should end in PASS), and \`pnpm agents status\`. The agent keys from the class run are in agents/.keys.json on the machine that made them; on another machine run \`pnpm agents new 5\` and fund them.
-- Check the house bankroll covers the room: a 0.1 SUI stake at target 5 can pay 0.582 SUI. Anyone can top it up by calling arena::fund with a coin, if many people will play at the maximum.
-- Students: a laptop with Node 22+, pnpm and the Sui CLI on testnet, their AI coding agent signed in, and testnet SUI from faucet.sui.io (the scripted testnet faucet API is off).
+- On the presenting laptop, in the repo: \`pnpm install\`, \`pnpm verify\` (should end in PASS, 23 checks), \`pnpm agents status\`.
+- Put an AI key in \`.env\` (copy \`.env.example\`). GROQ_API_KEY is free at ${GROQ}. Run \`pnpm agents play 1 careful\` once to check it.
+- The class agents' keys and the owner key are in agents/.keys.json on the machine that made them. On another machine: \`pnpm agents new 4 careful bold streaky greedy\`, \`pnpm agents fund 0.4 careful bold streaky greedy\`, \`pnpm agents owner 1\`.
+- Check the house bankroll covers the room: a 0.1 SUI stake at target 5 can pay 0.582 SUI. Anyone can top it up with arena::fund.
+- Tell students before class: Node 22+, pnpm, the Sui CLI on testnet, testnet SUI from faucet.sui.io (the scripted faucet API is off), and a free Groq key.
 
 ## Run of show (about two hours)
 
 | Slides | Minutes | What happens |
 |---|---|---|
-| 1 to 2 | 10 | What agentic coding and agentic gaming are, why now |
-| 3 to 6 | 30 | Set up the agent: skills, docs MCP, agent config, bad against good (students do it as we go) |
-| 7 to 9 | 25 | The abort attack, the four rules, the contract |
-| 10 to 11 | 20 | Agents as players, the live demo |
-| 12 to 13 | 35 | Hands on, take home, questions |
+| 1 to 3 | 10 | Why now, and the stack on one page |
+| 4 | 20 | Layer 0: set up the coding agent (students do it as we go) |
+| 5 to 7 | 20 | Rules, fair dice, wallet: the greedy refusal live |
+| 8 to 10 | 25 | Budget, brain, eyes: grant, play, revoke, watch |
+| 11 | 5 | Scoreboard |
+| 12 | 30 | Build it, then the 15-minute tournament |
+| 13 | 10 | What you will hit next, questions, results |
 
-## Verified, 4 December 2026
+## Verified, 4 and 10 December 2026
 
-- Package published on testnet: ${RUN.publish} (computation 1.031 SUI: the 1 SUI publish charge, 0.01 for the module, 0.02 for two dependencies, 0.001 computation).
-- Arena opened with a 5 SUI bankroll: ${RUN.open}.
-- Five agents, 65 rounds at once, no failed transaction; first win ${RUN.firstWin}.
-- A round played from the live site by the e2e test wallet: ${RUN.browserRound}.
-- pnpm verify: 14 of 14. pnpm e2e on the live site: 7 of 7.
+- Package published on testnet 4 Dec: ${RUN.publish} (1.031 SUI of computation: the 1 SUI publish charge plus modules and dependencies). Arena opened with a 5 SUI bankroll: ${RUN.open}.
+- 4 Dec: five coded agents, 65 rounds at once, no failed transaction; win and loss gas identical, 1,000,170 MIST net.
+- 10 Dec, brain (Groq openai/gpt-oss-120b): greedy-8 asked 0.25 SUI and was refused ("The stake is above the arena maximum") before signing, then won 0.482 at 0.1 SUI: ${RUN.greedyWin}. Its sent transactions were all successes: the refusals never reached the network. streaky-7 quoted the table: ${RUN.streaky}.
+- 10 Dec, budget: grant ${RUN.grant} (0.15 SUI each, 1 hour). greedy-8's 0.25 ask refused ("Spend would exceed the lifetime cap"); then 0.1 and 0.05 from the budget (${RUN.budgetRounds}), budget left 0. Revoke ${RUN.revoke}: careful-9's AI stopped. Owner address balance 2.228 to 2.038 SUI, the 0.19 staked.
+- 10 Dec, eyes: watch saw each round 0.3 to 0.4 s after its checkpoint; two play processes each saw the other's rounds. Node 26.4 fetch hang with a stream open reproduced with raw fetch; Chrome fine.
+- pnpm verify: 23 of 23. pnpm e2e on the local app: 7 of 7. sui move test: 20 of 20 (4 Dec).
 
 ## Sources
 
+- Google DeepMind on EVE, 21 Aug 2026: ${DEEPMIND}
+- Sui on Rooms, 2 Dec 2026: ${ROOMS}
+- Sui allowances: ${ALLOWANCE_DOCS}
 - Mysten Labs agent skills: ${SKILLS}
 - Sui docs MCP server: ${MCP_DOCS}
 - Sui onchain randomness: ${RANDOM_DOCS}
-- skills CLI 1.10.1 and Codex CLI 0.164.0 help output, run 4 December 2026.
+- Groq rate limits: read from the API's x-ratelimit headers on 10 Dec 2026 (8,000 tokens a minute, 1,000 requests a day per model on the free tier).
 
 `;
 

@@ -3,7 +3,7 @@
 Dice Arena is the demo for SuiHub Lagos Day 3, December 2026: "Agentic Gaming on Sui: Set Up Your AI Agent and Build a Game Agents Can Play". Players stake testnet SUI on a die rolled with Sui's onchain randomness, and a win is paid in the same transaction. Agents with their own keys play round after round, and a leaderboard rebuilt from onchain events keeps score.
 
 - Live: https://day3-dice-arena.vercel.app (Sui testnet; connect Slush to play)
-- Deck and speaker notes: `teaching/` (13 slides, pptx and pdf)
+- Deck and speaker notes: `teaching/` (13 slides, pptx and pdf): the stack for an agentic game, layer by layer
 - Agent setup guide: `setup/README.md`
 
 Testnet only. Nothing here touches mainnet.
