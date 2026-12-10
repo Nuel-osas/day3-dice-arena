@@ -7,10 +7,11 @@ import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 
 export const KEYS_FILE = join(dirname(fileURLToPath(import.meta.url)), '.keys.json');
 
-type Stored = { name: string; strategy: string; secretKey: string };
-type File = { house?: { secretKey: string }; agents: Stored[]; players?: Record<string, string> };
+type Budget = { allowanceId: string; capId: string };
+type Stored = { name: string; strategy: string; secretKey: string; budget?: Budget };
+type File = { house?: { secretKey: string }; owner?: { secretKey: string }; agents: Stored[]; players?: Record<string, string> };
 
-export type Agent = { name: string; strategy: string; keypair: Ed25519Keypair; address: string };
+export type Agent = { name: string; strategy: string; keypair: Ed25519Keypair; address: string; budget?: Budget };
 
 const read = (): File => (existsSync(KEYS_FILE) ? (JSON.parse(readFileSync(KEYS_FILE, 'utf8')) as File) : { agents: [] });
 const write = (f: File) => writeFileSync(KEYS_FILE, JSON.stringify(f, null, 2) + '\n', { mode: 0o600 });
@@ -18,8 +19,30 @@ const write = (f: File) => writeFileSync(KEYS_FILE, JSON.stringify(f, null, 2) +
 export function loadAgents(): Agent[] {
 	return read().agents.map((a) => {
 		const keypair = Ed25519Keypair.fromSecretKey(a.secretKey);
-		return { name: a.name, strategy: a.strategy, keypair, address: keypair.toSuiAddress() };
+		return { name: a.name, strategy: a.strategy, keypair, address: keypair.toSuiAddress(), budget: a.budget };
 	});
+}
+
+/** The owner: the human whose money the agents spend through allowances. Created on first use. */
+export function loadOwner(): { keypair: Ed25519Keypair; created: boolean } {
+	const f = read();
+	let created = false;
+	if (!f.owner) {
+		f.owner = { secretKey: Ed25519Keypair.generate().getSecretKey() };
+		write(f);
+		created = true;
+	}
+	return { keypair: Ed25519Keypair.fromSecretKey(f.owner.secretKey), created };
+}
+
+/** Records (or clears) the allowance an agent stakes from. */
+export function setBudget(name: string, budget: Budget | null) {
+	const f = read();
+	const a = f.agents.find((x) => x.name === name);
+	if (!a) throw new Error(`No agent called ${name}`);
+	if (budget) a.budget = budget;
+	else delete a.budget;
+	write(f);
 }
 
 export function loadHouse(): Ed25519Keypair | null {

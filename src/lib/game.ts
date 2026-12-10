@@ -16,17 +16,22 @@ export function payoutFor(stake: bigint, target: number, edgeBps: bigint): bigin
 /** The chance that one die rolls above the target. */
 export const winChance = (target: number) => (DIE_SIDES - target) / DIE_SIDES;
 
+/** Where a stake comes from: the sender's own SUI, or an owner's allowance the sender may spend. */
+export type StakeSource = { allowanceId: string; funder: string } | null;
+
 /**
  * One round. `play` takes the Random object at 0x8 and must be the last Move call: Sui rejects a
  * transaction with anything but TransferObjects or MergeCoins after it. The stake is drawn from the
- * sender's balance (address balance or coins) by coinWithBalance.
+ * sender's balance (address balance or coins) by coinWithBalance, or, for an agent with a budget,
+ * from the owner's address balance through the allowance; the allowance calls come before `play`.
  */
-export function playTransaction(stake: bigint, target: number, arenaId = ARENA_ID): Transaction {
+export function playTransaction(stake: bigint, target: number, arenaId = ARENA_ID, from: StakeSource = null): Transaction {
 	if (!arenaId) throw new Error('No arena id set in src/lib/config.ts');
 	const tx = new Transaction();
+	const coin = from ? tx.coin({ allowance: { objectId: from.allowanceId, funder: from.funder }, balance: stake }) : coinWithBalance({ balance: stake });
 	tx.moveCall({
 		target: `${PACKAGE_ID}::arena::play`,
-		arguments: [tx.object(arenaId), coinWithBalance({ balance: stake }), tx.pure.u8(target), tx.object.random()],
+		arguments: [tx.object(arenaId), coin, tx.pure.u8(target), tx.object.random()],
 	});
 	return tx;
 }
