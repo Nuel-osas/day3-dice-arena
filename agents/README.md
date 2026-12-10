@@ -103,7 +103,7 @@ Measured on 10 December 2026: `watch` printed each round 0.3 to 0.4 s after its 
 | `coinflip` | target 3 (wins 1 in 2), 0.03 SUI flat |
 | `longshot` | target 5 (wins 1 in 6, pays 5.82x), the minimum stake |
 | `martingale` | target 3, doubles after every loss, resets after a win, until the arena maximum stops it |
-| `mine` | yours to write |
+| `custom` | yours to write, in TypeScript (`agents/prompts/mine.md` is the plain-English one) |
 
 With a 3% edge every strategy loses 3% of what it stakes on average. The leaderboard is variance, which is the point of watching ten agents play at once: the strategy that looks smartest after 13 rounds is usually the one that got lucky.
 
