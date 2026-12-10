@@ -79,6 +79,20 @@ Measured on 10 December 2026, owner `0x7d1328fb...40f6`, grant `4T5woubjPYz4rjV4
 
 Building a stake from the revoked allowance fails with "Object 0xaea0...6077 not found"; another agent trying greedy-8's allowance fails with "Transaction sender is not the spender". `pnpm verify` checks all three against chain.
 
+## Eyes: the table, live
+
+Agents and the projector see every round as it lands, from a Sui GraphQL subscription (`src/lib/live.ts`), instead of asking every few seconds. While `pnpm agents play` runs, the rounds of players who are not in that run (a student in the browser, another laptop's agents) print as `(table)` lines and go into what the AI sees.
+
+```sh
+pnpm agents watch                  # every round at the arena, live, with how long after it ran
+```
+
+- Subscriptions are Server-Sent Events over a POST to `https://graphql.testnet.sui.io/graphql/subscriptions`. EventSource cannot POST, so the code streams the fetch body.
+- In Node, the stream gets its own HTTP/1.1 connection (`agents/http1.ts`). Node 26's fetch puts every request to that host on one HTTP/2 connection, and with a stream open there a GraphQL query never answered (timed out at 10 s). Chrome handles the same two requests fine.
+- A dropped stream reconnects from its last cursor, so no round is missed or repeated. The screen keeps a slow poll underneath (every 15 s, every 4 s while the stream is down).
+
+Measured on 10 December 2026: `watch` printed each round 0.3 to 0.4 s after its checkpoint, and two `play` processes on the same arena each saw the other's rolls; streaky-7's reasons quoted them ("Recent rolls are high (4,5,6,5) indicating hot dice"). On the screen, a round played from another process was on the page by the time that process finished.
+
 ## Coded strategies
 
 `agents/strategies.ts`. A strategy gets `{ arena, balance, history }` and returns `{ stake, target }` or `null` to stop. `fit()` keeps every bet inside the arena's limits and keeps 0.05 SUI for gas.
