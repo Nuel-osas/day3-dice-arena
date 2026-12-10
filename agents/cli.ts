@@ -1,19 +1,25 @@
 // The agent harness. One command per step of the class:
 //   pnpm agents new 5            five agent keys (and a house key), saved to agents/.keys.json
+//   pnpm agents new 3 careful bold greedy   three AI agents, each playing a plain-English strategy
+//   pnpm agents set careful-6 streaky       give an agent another strategy (same key)
 //   pnpm agents fund 1           send each agent 1 SUI from your Sui CLI's active address
+//   pnpm agents fund 0.4 careful bold       only these agents (names or strategy names)
 //   pnpm agents house-fund 6     send the house key 6 SUI the same way
 //   pnpm agents open 5           the house opens an arena with a 5 SUI bankroll
 //   pnpm agents play 10          every agent plays up to 10 rounds with its strategy, all at once
+//   pnpm agents play 5 careful-6 bold-7     only these agents (names or strategy names)
 //   pnpm agents status           the arena, each agent's balance, and the leaderboard from events
 //   pnpm agents player browser 0.3   a named extra key (the e2e test wallet), funded with 0.3 SUI
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { coinWithBalance, Transaction } from '@mysten/sui/transactions';
-import { client, fetchRounds, leaderboard, readArena, RoundEventBcs, suiBalance } from '../src/lib/chain';
+import { client, fetchRounds, leaderboard, readArena, RoundEventBcs, suiBalance, type Round } from '../src/lib/chain';
 import { ARENA_ID, EXPLORER, PACKAGE_ID, ROUND_EVENT } from '../src/lib/config';
 import { playTransaction, sui, toMist } from '../src/lib/game';
-import { createAgents, loadAgents, loadHouse, loadPlayer, type Agent } from './keys';
+import { abortText } from '../src/lib/sign';
+import { promptNames, provider, readPrompt, think, type Move } from './brain';
+import { createAgents, loadAgents, loadHouse, loadPlayer, setStrategy, type Agent } from './keys';
 import { SAMPLE_ORDER, STRATEGIES, type Past } from './strategies';
 
 type Status = { success: boolean; error: { message: string } | null };
@@ -36,18 +42,34 @@ function cliSend(to: string, mist: bigint): string {
 
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 
-async function cmdNew(n: number) {
-	const { house, added } = createAgents(n, SAMPLE_ORDER);
+const isAi = (strategy: string) => !(strategy in STRATEGIES);
+const describeStrategy = (s: string) => STRATEGIES[s]?.describe ?? `AI, plays agents/prompts/${s}.md`;
+
+function checkStrategy(s: string) {
+	if (s in STRATEGIES || readPrompt(s) !== null) return;
+	throw new Error(`No strategy "${s}". Coded: ${Object.keys(STRATEGIES).join(', ')}. Plain English (agents/prompts): ${promptNames().join(', ')}`);
+}
+
+async function cmdNew(n: number, picks: string[]) {
+	picks.forEach(checkStrategy);
+	const { house, added } = createAgents(n, picks.length ? picks : SAMPLE_ORDER);
 	console.log(`house       ${house.toSuiAddress()}`);
-	for (const a of added) console.log(`${a.name.padEnd(14)}${a.address}  ${STRATEGIES[a.strategy].describe}`);
+	for (const a of added) console.log(`${a.name.padEnd(14)}${a.address}  ${describeStrategy(a.strategy)}`);
 	console.log('Keys saved to agents/.keys.json (gitignored).');
 }
 
-async function cmdFund(amountSui: number, who: 'agents' | 'house') {
+async function cmdSet(name: string, strategy: string) {
+	checkStrategy(strategy);
+	const a = setStrategy(name, strategy);
+	console.log(`${a.name.padEnd(14)}${a.address}  now ${describeStrategy(strategy)}`);
+}
+
+async function cmdFund(amountSui: number, who: 'agents' | 'house', only: string[] = []) {
 	const from = execFileSync('sui', ['client', 'active-address'], { encoding: 'utf8' }).trim();
 	const env = execFileSync('sui', ['client', 'active-env'], { encoding: 'utf8' }).trim();
 	if (env !== 'testnet') throw new Error(`The Sui CLI is on ${env}; this class runs on testnet`);
-	const targets = who === 'house' ? [{ name: 'house', address: loadHouse()!.toSuiAddress() }] : loadAgents();
+	const targets = who === 'house' ? [{ name: 'house', address: loadHouse()!.toSuiAddress() }] : loadAgents().filter((a) => !only.length || only.includes(a.name) || only.includes(a.strategy));
+	if (!targets.length) throw new Error(`No agents match ${only.join(', ')}`);
 	console.log(`Funding from ${from} on ${env}, ${amountSui} SUI each`);
 	for (const t of targets) console.log(`${t.name.padEnd(14)}${short(t.address)}  ${cliSend(t.address, toMist(amountSui))}`);
 }
@@ -75,39 +97,118 @@ async function cmdOpen(bankrollSui: number, minSui = 0.01, maxSui = 0.1, edgeBps
 	console.log('Put arena_id into ARENA_ID in src/lib/config.ts.');
 }
 
-async function playOne(agent: Agent, history: Past[]) {
-	const strategy = STRATEGIES[agent.strategy];
-	const [arena, balance] = await Promise.all([readArena(), suiBalance(agent.address)]);
-	const bet = strategy.decide({ arena, balance, history });
-	if (!bet) return null;
-	const t = await run(playTransaction(bet.stake, bet.target), agent.keypair);
+type Played = { digest: string; stake: bigint; target: number; roll: number; won: boolean; payout: bigint; round: bigint; gas: bigint; computation: bigint; storage: bigint; bankroll: bigint; timestampMs: number };
+
+/** One `play` transaction from the agent's own address. Throws Refused when the arena says no. */
+class Refused extends Error {}
+async function sendRound(agent: Agent, stake: bigint, target: number): Promise<Played> {
+	let t;
+	try {
+		t = await run(playTransaction(stake, target), agent.keypair);
+	} catch (e) {
+		const m = e instanceof Error ? e.message : String(e);
+		// Building the transaction simulates it first; a Move abort there means the arena refused the
+		// move before anything was signed, so no gas was paid.
+		if (/MoveAbort|'E[A-Z][A-Za-z]+'/.test(m)) throw new Refused(abortText(m));
+		throw e;
+	}
 	const ev = t.events?.find((e) => e.eventType === ROUND_EVENT);
 	if (!ev) throw new Error(`no round event in ${t.digest}`);
 	const r = RoundEventBcs.parse(ev.bcs);
 	const g = t.effects!.gasUsed;
 	const gas = BigInt(g.computationCost) + BigInt(g.storageCost) - BigInt(g.storageRebate);
-	return { digest: t.digest, stake: BigInt(r.stake), target: r.target, roll: r.roll, won: r.won, payout: BigInt(r.payout), round: BigInt(r.round), gas, computation: BigInt(g.computationCost), storage: BigInt(g.storageCost) };
+	return { digest: t.digest, stake: BigInt(r.stake), target: r.target, roll: r.roll, won: r.won, payout: BigInt(r.payout), round: BigInt(r.round), gas, computation: BigInt(g.computationCost), storage: BigInt(g.storageCost), bankroll: BigInt(r.bankroll), timestampMs: Date.now() };
 }
 
-async function cmdPlay(rounds: number) {
+const GAS_RESERVE = toMist(0.05);
+
+/** A coded strategy: a TypeScript function picks the bet. */
+async function codedTurn(agent: Agent, history: Past[]): Promise<{ played: Played; reason?: string } | null> {
+	const [arena, balance] = await Promise.all([readArena(), suiBalance(agent.address)]);
+	const bet = STRATEGIES[agent.strategy].decide({ arena, balance, history });
+	if (!bet) return null;
+	return { played: await sendRound(agent, bet.stake, bet.target) };
+}
+
+/** An AI agent: the model reads the table and proposes a move; the arena decides. */
+async function aiTurn(agent: Agent, history: Past[], table: Round[], refused: string | undefined): Promise<{ move: Move | null; ms: number; raw: string }> {
+	const strategy = readPrompt(agent.strategy);
+	if (!strategy) throw new Error(`agents/prompts/${agent.strategy}.md is missing`);
+	const [arena, balance] = await Promise.all([readArena(), suiBalance(agent.address)]);
+	const spendable = balance > GAS_RESERVE ? balance - GAS_RESERVE : 0n;
+	return think(strategy, { arena, spendable, history, recent: table, me: agent.address, refused });
+}
+
+async function cmdPlay(rounds: number, only: string[]) {
 	if (!ARENA_ID) throw new Error('Set ARENA_ID in src/lib/config.ts first');
-	const agents = loadAgents();
+	const agents = loadAgents().filter((a) => !only.length || only.includes(a.name) || only.includes(a.strategy));
+	if (!agents.length) throw new Error(`No agents match ${only.join(', ')}`);
+	const ai = provider();
+	if (agents.some((a) => isAi(a.strategy))) {
+		if (!ai) throw new Error('AI agents need a key: set GROQ_API_KEY (free at console.groq.com) or another provider in .env, see agents/brain.ts');
+		console.log(`brain: ${ai.name}, ${ai.model}`);
+	}
+	// The table: the last rounds anyone played, so AI agents can see what happens around them.
+	const table: Round[] = (await fetchRounds()).rounds.slice(-10);
 	const log: Record<string, unknown>[] = [];
+	const say = (a: Agent, text: string) => console.log(`${a.name.padEnd(14)}${text}`);
 	await Promise.all(
 		agents.map(async (agent) => {
 			const history: Past[] = [];
+			let refused: string | undefined;
+			let misses = 0;
 			for (let i = 0; i < rounds; i++) {
 				try {
-					const r = await playOne(agent, history);
-					if (!r) {
-						console.log(`${agent.name.padEnd(14)}stops: its strategy returned no bet`);
-						break;
+					let played: Played;
+					let reason: string | undefined;
+					if (!isAi(agent.strategy)) {
+						const r = await codedTurn(agent, history);
+						if (!r) {
+							say(agent, 'stops: its strategy returned no bet');
+							break;
+						}
+						played = r.played;
+					} else {
+						const { move, ms, raw } = await aiTurn(agent, history, table, refused);
+						if (!move) {
+							misses += 1;
+							say(agent, `no move: the reply was not a bet or a stop (${raw.slice(0, 80).replace(/\s+/g, ' ')})`);
+							log.push({ agent: agent.name, strategy: agent.strategy, kind: 'no-move', raw });
+							if (misses >= 3) {
+								say(agent, 'stops: three replies in a row were not moves');
+								break;
+							}
+							continue;
+						}
+						if (move.action === 'stop') {
+							say(agent, `stops (${ms} ms): "${move.reason}"`);
+							log.push({ agent: agent.name, strategy: agent.strategy, kind: 'stop', reason: move.reason });
+							break;
+						}
+						reason = move.reason;
+						try {
+							played = await sendRound(agent, move.stake, move.target);
+							refused = undefined;
+							misses = 0;
+						} catch (e) {
+							if (!(e instanceof Refused)) throw e;
+							refused = e.message;
+							misses += 1;
+							say(agent, `REFUSED by the arena: ${e.message} (asked ${sui(move.stake)} SUI on target ${move.target}, "${move.reason}")`);
+							log.push({ agent: agent.name, strategy: agent.strategy, kind: 'refused', stake: move.stake.toString(), target: move.target, reason: move.reason, refused: e.message });
+							if (misses >= 3) {
+								say(agent, 'stops: refused three times in a row');
+								break;
+							}
+							continue;
+						}
 					}
-					history.push(r);
-					log.push({ agent: agent.name, strategy: agent.strategy, address: agent.address, ...r, stake: r.stake.toString(), payout: r.payout.toString(), round: r.round.toString(), gas: r.gas.toString(), computation: r.computation.toString(), storage: r.storage.toString() });
-					console.log(`${agent.name.padEnd(14)}round ${String(r.round).padStart(4)}  stake ${sui(r.stake)}  target ${r.target}  roll ${r.roll}  ${r.won ? `WIN  +${sui(r.payout - r.stake)}` : 'loss'}  ${r.digest}`);
+					history.push(played);
+					table.push({ digest: played.digest, timestampMs: played.timestampMs, round: played.round, player: agent.address, stake: played.stake, target: played.target, roll: played.roll, won: played.won, payout: played.payout, bankroll: played.bankroll });
+					log.push({ agent: agent.name, strategy: agent.strategy, address: agent.address, kind: 'round', reason, digest: played.digest, target: played.target, roll: played.roll, won: played.won, stake: played.stake.toString(), payout: played.payout.toString(), round: played.round.toString(), gas: played.gas.toString(), computation: played.computation.toString(), storage: played.storage.toString() });
+					say(agent, `round ${String(played.round).padStart(4)}  stake ${sui(played.stake)}  target ${played.target}  roll ${played.roll}  ${played.won ? `WIN  +${sui(played.payout - played.stake)}` : 'loss'}  ${played.digest}${reason ? `  "${reason}"` : ''}`);
 				} catch (e) {
-					console.log(`${agent.name.padEnd(14)}error: ${e instanceof Error ? e.message : String(e)}`);
+					say(agent, `error: ${e instanceof Error ? e.message : String(e)}`);
 					break;
 				}
 			}
@@ -116,7 +217,7 @@ async function cmdPlay(rounds: number) {
 	mkdirSync('scripts/.out', { recursive: true });
 	const file = `scripts/.out/agents-run-${Date.now()}.json`;
 	writeFileSync(file, JSON.stringify(log, null, 2));
-	console.log(`${log.length} rounds played; log in ${file}`);
+	console.log(`${log.filter((l) => l.kind === 'round').length} rounds played, ${log.filter((l) => l.kind === 'refused').length} refused; log in ${file}`);
 }
 
 async function cmdStatus() {
@@ -125,7 +226,7 @@ async function cmdStatus() {
 	console.log(`arena ${ARENA_ID} ${arena.open ? 'open' : 'paused'}  bankroll ${sui(arena.bankroll)}  rounds ${arena.rounds}  staked ${sui(arena.totalStaked)}  paid ${sui(arena.totalPaid)}`);
 	const agents = loadAgents();
 	const names = new Map(agents.map((a) => [a.address, a.name]));
-	for (const a of agents) console.log(`${a.name.padEnd(14)}${short(a.address)}  balance ${sui(await suiBalance(a.address))}`);
+	for (const a of agents) console.log(`${a.name.padEnd(14)}${short(a.address)}  balance ${sui(await suiBalance(a.address))}  ${describeStrategy(a.strategy)}`);
 	const { rounds } = await fetchRounds();
 	console.log(`leaderboard from ${rounds.length} round events:`);
 	leaderboard(rounds).forEach((s, i) => console.log(`${String(i + 1).padStart(2)}. ${(names.get(s.player) ?? short(s.player)).padEnd(14)} rounds ${String(s.rounds).padStart(3)}  wins ${String(s.wins).padStart(3)}  net ${sui(s.net)}`));
@@ -135,11 +236,12 @@ async function cmdStatus() {
 const [cmd, ...args] = process.argv.slice(2);
 const num = (i: number, d?: number) => (args[i] === undefined ? d : Number(args[i]));
 const commands: Record<string, () => Promise<void>> = {
-	new: () => cmdNew(num(0, 5)!),
-	fund: () => cmdFund(num(0, 1)!, 'agents'),
+	new: () => cmdNew(num(0, 5)!, args.slice(1)),
+	set: () => cmdSet(args[0] ?? '', args[1] ?? ''),
+	fund: () => cmdFund(num(0, 1)!, 'agents', args.slice(1)),
 	'house-fund': () => cmdFund(num(0, 6)!, 'house'),
 	open: () => cmdOpen(num(0, 5)!, num(1), num(2), num(3)),
-	play: () => cmdPlay(num(0, 10)!),
+	play: () => cmdPlay(num(0, 10)!, args.slice(1)),
 	player: () => cmdPlayer(args[0] ?? 'browser', num(1, 0)!),
 	status: cmdStatus,
 };
