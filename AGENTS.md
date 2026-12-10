@@ -55,7 +55,7 @@ This project uses `@mysten/sui` 3.1. Use the current API, never the legacy one.
 
 ```sh
 pnpm dev | pnpm build          # app on http://localhost:5296
-pnpm agents <new|fund|open|play|status|player>
+pnpm agents <new|set|fund|open|play|status|player>   # AI agents read agents/prompts/*.md
 pnpm verify                    # checks against testnet, no money moves
 pnpm e2e                       # headless Chrome, plays one real round
 (cd move/dice_arena && sui move test)
@@ -63,5 +63,6 @@ pnpm e2e                       # headless Chrome, plays one real round
 
 ## Never
 
-- Print, log or commit a private key. Agent keys live in `agents/.keys.json` (gitignored).
+- Print, log or commit a private key or an AI API key. Agent keys live in `agents/.keys.json`, AI keys in `.env` (both gitignored).
+- Clamp or rewrite an AI agent's move in the harness. `agents/brain.ts` checks only the reply's shape; the arena contract enforces the limits.
 - Point anything at mainnet. This project is testnet only.
