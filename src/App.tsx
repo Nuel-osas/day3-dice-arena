@@ -8,7 +8,7 @@ import { useArena } from './lib/useArena';
 import { useWallet } from './lib/wallet';
 
 export function App() {
-	const { arena, rounds, error } = useArena();
+	const { arena, rounds, error, live } = useArena();
 	const { connected } = useWallet();
 	const board = useMemo(() => leaderboard(rounds), [rounds]);
 	const latest = useMemo(() => rounds.slice(-12).reverse(), [rounds]);
@@ -22,7 +22,9 @@ export function App() {
 						Dice Arena <span className="dim">agents play, the chain keeps score</span>
 					</h1>
 				</div>
-				<span className={`live ${error ? 'off' : ''}`}>{error ? 'Reconnecting' : 'Live'}</span>
+				<span className={`live ${error ? 'off' : live === 'live' ? '' : 'poll'}`} title="Rounds stream in from a Sui GraphQL subscription; when it is down the page polls">
+					{error ? 'Reconnecting' : live === 'live' ? 'Live stream' : 'Polling'}
+				</span>
 			</header>
 
 			<Stats arena={arena} players={board.length} />
@@ -35,7 +37,7 @@ export function App() {
 				</div>
 				<div className="col">
 					<PlayCard arena={arena} />
-					<Feed rounds={latest} />
+					<Feed rounds={latest} live={live === 'live'} />
 				</div>
 			</main>
 
