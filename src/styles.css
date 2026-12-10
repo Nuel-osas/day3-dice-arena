@@ -31,6 +31,7 @@ h2 { margin: 6px 0; font-size: 1.9rem; letter-spacing: -0.02em; font-weight: 600
 .live { font-family: var(--mono); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
 .live::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--win); margin-right: 8px; box-shadow: 0 0 10px var(--win); }
 .live.off::before { background: var(--loss); box-shadow: 0 0 10px var(--loss); }
+.live.poll::before { background: var(--muted); box-shadow: none; }
 .stats { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 22px; }
 .stats.muted { display: block; padding: 18px; background: var(--panel); }
 .stat { background: var(--panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }

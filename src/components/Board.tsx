@@ -97,12 +97,12 @@ export function Leaderboard({ board, me }: { board: Standing[]; me?: string }) {
 	);
 }
 
-export function Feed({ rounds }: { rounds: Round[] }) {
+export function Feed({ rounds, live }: { rounds: Round[]; live: boolean }) {
 	return (
 		<div className="card feed-card">
 			<div className="card-head">
 				<span className="eyebrow">[ Live rounds ]</span>
-				<span className="muted small">every 4 seconds</span>
+				<span className="muted small">{live ? 'streamed as they land' : 'polled every 4 seconds'}</span>
 			</div>
 			<ul className="feed" data-testid="feed">
 				{rounds.map((r) => (
