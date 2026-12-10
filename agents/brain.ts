@@ -95,7 +95,7 @@ function describe(t: Table): string {
 		`You can stake up to ${sui(t.spendable)} SUI in total from here.`,
 		`Your rounds so far: ${t.history.length}, net ${sui(net)} SUI. Last ones: ${mine.join('; ') || 'none'}.`,
 		`Latest rolls at the table: ${table.join('; ') || 'none yet'}.`,
-		...(t.refused ? [`The arena REFUSED your last move: "${t.refused}". Nothing was spent.`] : []),
+		...(t.refused ? [`Sui REFUSED your last move: "${t.refused}". Nothing was spent.`] : []),
 		'Your move?',
 	].join('\n');
 }

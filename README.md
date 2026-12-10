@@ -15,7 +15,7 @@ Testnet only. Nothing here touches mainnet.
 | `move/dice_arena` | The Move package: a shared arena, the bankroll, one private `entry fun play` with `&Random`, events, a derived admin cap, 20 tests. See its README |
 | `agents/` | The players: an Ed25519 key per agent, coded strategies, AI strategies in plain English (`agents/prompts/`, `agents/brain.ts`), a CLI to create, fund and run them. See its README |
 | `src/` | The projector screen: arena stats, the last roll, the leaderboard and a live feed, all read from chain, plus a play card for any Sui wallet |
-| `scripts/verify.ts` | 19 checks against testnet: ids, events, totals, bankroll to the MIST, aborts, the PTB rule, how the brain reads replies, the lint. No money moves |
+| `scripts/verify.ts` | 22 checks against testnet: ids, events, totals, bankroll to the MIST, aborts, the PTB rule, budgets used up, revoked and not yours, how the brain reads replies, the lint. No money moves |
 | `scripts/e2e.ts` | Headless Chrome on the live site: stats against chain, then one real round signed by a test wallet |
 | `setup/` | Setting up Claude Code, Cursor or Codex for Sui: skills, the docs MCP server, an agent config |
 | `CLAUDE.md`, `AGENTS.md` | This repo's agent config: current APIs and the randomness rules |
@@ -57,6 +57,14 @@ cp .env.example .env                       # paste GROQ_API_KEY
 pnpm agents new 2 careful greedy           # two AI agents
 pnpm agents fund 0.4 careful greedy
 pnpm agents play 5 careful greedy          # greedy asks for 0.25 SUI and the arena refuses it
+```
+
+Give agents a budget instead of a wallet full of SUI: an allowance from an owner key, capped, expiring and revocable onchain (`agents/budget.ts`):
+
+```sh
+pnpm agents owner 1                        # the owner key, funded from your CLI
+pnpm agents budget 0.15 1 careful greedy   # 0.15 SUI each for 1 hour
+pnpm agents revoke careful                 # its next stake is refused
 ```
 
 To run your own arena, publish the package (`cd move/dice_arena && sui client publish`, about 1.07 SUI), put the new package id in `src/lib/config.ts`, then `pnpm agents new 5` (it also makes a house key), `pnpm agents house-fund 6` and `pnpm agents open 5`, and put the new arena id in `config.ts`.

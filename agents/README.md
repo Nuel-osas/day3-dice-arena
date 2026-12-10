@@ -50,6 +50,35 @@ Measured on 10 December 2026, Groq `openai/gpt-oss-120b`, class arena:
 
 greedy-8 sent four transactions in total, all successful; its four refused moves never reached the network.
 
+## Budgets: the owner keeps the money
+
+An agent does not need to hold the SUI it plays with. The owner (you; here a key the harness keeps as `owner` in `agents/.keys.json`) gives each agent an allowance: a right to spend from the owner's address balance, up to a lifetime cap and until an expiry, checked onchain on every spend. The agent's own wallet only pays gas. This is `sui::allowance` (testnet since protocol 137, mainnet since 9 October 2026), the same kind of limit Mysten's announced Agent Pass is built around.
+
+```sh
+pnpm agents owner 1                       # create the owner key and send it 1 SUI from your CLI
+pnpm agents sweep careful greedy          # agents send what they hold back to the owner, keeping 0.05 for gas
+pnpm agents budget 0.15 1 careful greedy  # 0.15 SUI each, for 1 hour, in one transaction from the owner
+pnpm agents play 4 careful greedy         # stakes now come from the owner, through the allowance
+pnpm agents revoke careful                # the owner deletes careful's allowance; its next stake cannot be built
+pnpm agents status                        # each agent's budget left and expiry
+```
+
+- The stake is `tx.coin({ allowance: { objectId, funder } })` in the same transaction as `play` (`playTransaction(..., from)` in `src/lib/game.ts`), so the arena still sees a normal `Coin<SUI>`.
+- Allowances draw only from the owner's address balance, not from coin objects. `send-funds` and `sweep` put SUI there.
+- Winnings go to the agent, because the arena pays the sender. `sweep` sends them home.
+- The harness never falls back to the agent's own SUI when a budget is set or gone. The AI is told what is left, and the chain refuses the rest.
+
+Measured on 10 December 2026, owner `0x7d1328fb...40f6`, grant `4T5woubjPYz4rjV49dWWjsFpbMWK9jfuyasMMx4RgZ9P`:
+
+| Agent | What happened | Digest |
+|---|---|---|
+| greedy-8 | asked 0.25 SUI with a 0.15 budget: refused, "Spend would exceed the lifetime cap" | none, nothing was signed |
+| greedy-8 | 0.1 SUI on target 5 from the budget, then 0.05: the budget is used up to the MIST | `K2zdTHcwnnMUW1jb7bvTcgVXLYS1pwE1nSudDDXzkLh`, `GdA3rdSicAuoQCZGMrDJbZqwDRZuDVd4e7MzbdV19UkK` |
+| greedy-8 | kept asking with 0 left: refused three times, stopped | none |
+| careful-9 | four 0.01 SUI rounds from its budget, then the owner revoked it (`Btc5YJBfHEUjTTdmw87zs9Ye3YnZJoPdL7AQfQhse5mg`): the model read "Your owner revoked your budget" and stopped | `AcjktSJ1NPg8Miaq9cYn9n1eHucgSdWQLrUBitJ9ZD2M` (first) |
+
+Building a stake from the revoked allowance fails with "Object 0xaea0...6077 not found"; another agent trying greedy-8's allowance fails with "Transaction sender is not the spender". `pnpm verify` checks all three against chain.
+
 ## Coded strategies
 
 `agents/strategies.ts`. A strategy gets `{ arena, balance, history }` and returns `{ stake, target }` or `null` to stop. `fit()` keeps every bet inside the arena's limits and keeps 0.05 SUI for gas.

@@ -99,7 +99,19 @@ async function main() {
 		check('a Move call after the roll is rejected', !after.success, short(after.error?.message));
 	}
 
-	// 6. The brain's replies: only a well-formed bet or stop becomes a move; everything else is none.
+	// 6. Budgets (allowances) from the 10 December class run: greedy-8 spent its whole 0.15 SUI, and
+	// careful-9's was revoked. Addresses and ids are public; no key is needed to simulate.
+	const OWNER = '0x7d1328fb7d6b6f62a5c9f4ecd911e908655e3ccf4a12b9dbfc3f300dae5240f6';
+	const spentOut = playTransaction(arena.minStake, 1, ARENA_ID, { allowanceId: '0x8b38731edb58ec54f6ba4d6da7d05959414a3fa48f74f4f5c6231a514427075c', funder: OWNER });
+	const spent = await simulate(spentOut, '0xb38ddf50fea356e6b973e93e78d31f376de6fab9e09c3da55de9ea12fa270b8b');
+	check('a used-up budget refuses the next stake', /EExceedsLifetimeCap|EExpired/.test(spent.error?.message ?? ''), short(spent.error?.message));
+	const revokedTx = playTransaction(arena.minStake, 1, ARENA_ID, { allowanceId: '0xaea0a17c42ac8d2787674c794c7cd70ba1860bc744cbb117a071fbabd6656077', funder: OWNER });
+	const revoked = await simulate(revokedTx, '0xce433b6bd4edc0b5650c16dfcc272fc9f7864b909fa58a2179f91a838cd4f2ed');
+	check('a revoked budget is gone, so nothing can be staked from it', /not found|deleted/i.test(revoked.error?.message ?? ''), short(revoked.error?.message));
+	const stranger = await simulate(playTransaction(arena.minStake, 1, ARENA_ID, { allowanceId: '0x8b38731edb58ec54f6ba4d6da7d05959414a3fa48f74f4f5c6231a514427075c', funder: OWNER }), '0xce433b6bd4edc0b5650c16dfcc272fc9f7864b909fa58a2179f91a838cd4f2ed');
+	check("another agent cannot spend greedy-8's budget", /ENotSpender|not the spender/.test(stranger.error?.message ?? ''), short(stranger.error?.message));
+
+	// 7. The brain's replies: only a well-formed bet or stop becomes a move; everything else is none.
 	const bet = parseMove('{"action":"bet","stake_sui":0.05,"target":3,"reason":"x"}');
 	check('the brain reads a bet', bet?.action === 'bet' && bet.stake === 50_000_000n && bet.target === 3, JSON.stringify(bet, (_, v) => (typeof v === 'bigint' ? v.toString() : v)));
 	check('the brain reads a stop', parseMove('{"action":"stop","reason":"done"}')?.action === 'stop', 'stop');
@@ -108,7 +120,7 @@ async function main() {
 	const over = parseMove('{"action":"bet","stake_sui":0.25,"target":9}');
 	check('the brain leaves limits to the arena', over?.action === 'bet' && over.target === 9, 'target 9 passes the shape check; the contract refuses it');
 
-	// 7. The public_random lint, denied in Move.toml, stops a public function that takes Random.
+	// 8. The public_random lint, denied in Move.toml, stops a public function that takes Random.
 	const dir = mkdtempSync(join(tmpdir(), 'dice-lint-'));
 	try {
 		cpSync('move/dice_arena', dir, { recursive: true, filter: (p) => !p.includes('/build') });
